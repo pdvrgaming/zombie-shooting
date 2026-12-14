@@ -1069,6 +1069,26 @@
       transition: color 0.2s;
     }
 
+    .settings-back-btn {
+      background: rgba(51, 65, 85, 0.85);
+      border: 1.5px solid #64748b;
+      border-radius: 6px;
+      color: #f1f5f9;
+      font-family: Impact, 'Arial Black', sans-serif;
+      font-size: 13px;
+      letter-spacing: 1.2px;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      touch-action: manipulation !important;
+    }
+
+    .settings-back-btn:hover {
+      background: #475569;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
     .settings-close-btn:hover {
       color: #ef4444;
     }
@@ -2043,7 +2063,10 @@
   <div id="modal-settings" class="settings-modal-backdrop" style="display:none;">
     <div class="settings-modal-window">
       <div class="settings-header">
-        <div class="settings-title">⚙️ SURVIVAL SETTINGS &amp; ARMORY</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button type="button" class="settings-back-btn" id="btn-back-settings">&#8592; BACK</button>
+          <div class="settings-title">⚙️ SURVIVAL SETTINGS &amp; ARMORY</div>
+        </div>
         <button class="settings-close-btn" id="btn-close-settings">&times;</button>
       </div>
 
@@ -2228,7 +2251,7 @@
 
       <!-- Settings Modal Footer -->
       <div class="settings-modal-footer">
-        <button class="settings-footer-btn close-btn" id="btn-save-close-settings">✕ CLOSE &amp; SAVE</button>
+        <button class="settings-footer-btn close-btn" id="btn-save-close-settings">&#8592; BACK &amp; SAVE</button>
         <button class="settings-footer-btn start-btn" id="btn-settings-start">☣ START SURVIVAL NOW ☣</button>
       </div>
     </div>
@@ -2392,8 +2415,10 @@
           camera.position.y = 1.7;
           rig.rotation.y = 0;
           hudP.visible = false;
+          if (typeof vrTimerMesh !== 'undefined') vrTimerMesh.visible = false;
           vrUI.hide();
           attachGun(camera, new V(0.22, -0.22, -0.4));
+          gun.visible = true;
           $('ov').style.display = 'flex';
           $('hud').style.display = 'none';
           state = 'menu';
@@ -2415,6 +2440,7 @@
         $('mobile-ui').style.display = 'none';
 
         state = 'menu';
+        if (typeof gun !== 'undefined') gun.visible = false;
         vrUI.show('menu');
       } catch (e) {
         console.error('VR Session Error:', e);
@@ -2455,7 +2481,7 @@
         waves: [
           { w: 6, r: 2, sp: 0, g: 0, b: 0 },
           { w: 8, r: 4, sp: 2, g: 0, b: 0 },
-          { w: 6, r: 4, sp: 2, g: 1, b: 1, bossName: 'THE WARDEN' }
+          { w: 6, r: 4, sp: 2, g: 0, b: 1, bossName: 'THE WARDEN' }
         ]
       },
       {
@@ -2473,7 +2499,7 @@
         waves: [
           { w: 8, r: 5, sp: 2, g: 0, b: 0 },
           { w: 10, r: 6, sp: 3, g: 0, b: 0 },
-          { w: 8, r: 6, sp: 4, g: 2, b: 1, bossName: 'ALPHA BEHEMOTH' }
+          { w: 8, r: 6, sp: 4, g: 0, b: 1, bossName: 'ALPHA BEHEMOTH' }
         ]
       },
       {
@@ -2492,7 +2518,7 @@
         waves: [
           { w: 10, r: 7, sp: 4, g: 0, b: 0 },
           { w: 12, r: 9, sp: 5, g: 0, b: 0 },
-          { w: 10, r: 8, sp: 5, g: 3, b: 1, bossName: 'OMEGA APEX' }
+          { w: 10, r: 8, sp: 5, g: 0, b: 1, bossName: 'OMEGA APEX' }
         ]
       },
       {
@@ -2510,7 +2536,7 @@
         waves: [
           { w: 12, r: 8, sp: 5, g: 0, b: 0 },
           { w: 14, r: 10, sp: 6, g: 0, b: 0 },
-          { w: 12, r: 10, sp: 6, g: 4, b: 1, bossName: 'DREAD REAPER', bossHp: 2500 }
+          { w: 12, r: 10, sp: 6, g: 0, b: 1, bossName: 'DREAD REAPER', bossHp: 2500 }
         ]
       },
       {
@@ -2529,7 +2555,7 @@
         waves: [
           { w: 12, r: 8, sp: 4, g: 0, b: 0 },
           { w: 14, r: 10, sp: 6, g: 0, b: 0 },
-          { w: 12, r: 10, sp: 6, g: 4, b: 1, bossName: 'VOID NIGHTSTALKER', bossHp: 2800 }
+          { w: 12, r: 10, sp: 6, g: 0, b: 1, bossName: 'VOID NIGHTSTALKER', bossHp: 2800 }
         ]
       }
     ];
@@ -2916,22 +2942,28 @@
       }
 
       // Settings Modal Open/Close & Tabs
+      function closeSettingsModal() {
+        if (typeof SND !== 'undefined' && SND.uiClick) SND.uiClick();
+        $('modal-settings').style.display = 'none';
+      }
       if ($('btn-open-settings')) {
         bindUniversalClick('btn-open-settings', () => {
           if (typeof SND !== 'undefined' && SND.uiClick) SND.uiClick();
           $('modal-settings').style.display = 'flex';
         });
       }
+      if ($('btn-back-settings')) {
+        bindUniversalClick('btn-back-settings', closeSettingsModal);
+      }
       if ($('btn-close-settings')) {
-        bindUniversalClick('btn-close-settings', () => {
-          if (typeof SND !== 'undefined' && SND.uiClick) SND.uiClick();
-          $('modal-settings').style.display = 'none';
-        });
+        bindUniversalClick('btn-close-settings', closeSettingsModal);
       }
       if ($('btn-save-close-settings')) {
-        bindUniversalClick('btn-save-close-settings', () => {
-          if (typeof SND !== 'undefined' && SND.uiClick) SND.uiClick();
-          $('modal-settings').style.display = 'none';
+        bindUniversalClick('btn-save-close-settings', closeSettingsModal);
+      }
+      if ($('modal-settings')) {
+        $('modal-settings').addEventListener('click', e => {
+          if (e.target === $('modal-settings')) closeSettingsModal();
         });
       }
       if ($('btn-settings-start')) {
@@ -2957,14 +2989,9 @@
       });
 
       // Location Cards Listeners
-      // Location Cards Listeners (Sync across Step 1 and Step 2)
       document.querySelectorAll('.location-card').forEach(card => {
         bindUniversalClick(card, () => {
           if (typeof SND !== 'undefined' && SND.uiClick) SND.uiClick();
-          document.querySelectorAll('.location-card').forEach(c => c.classList.remove('active'));
-          card.classList.add('active');
-          initialSelectedLevel = parseInt(card.dataset.lvl, 10) || 0;
-          selectedLevel = initialSelectedLevel;
           const lvl = parseInt(card.dataset.lvl, 10) || 0;
           initialSelectedLevel = lvl;
           selectedLevel = lvl;
@@ -2972,6 +2999,9 @@
             c.classList.toggle('active', parseInt(c.dataset.lvl, 10) === lvl);
           });
           updateMenuSummaries();
+          if (typeof transitionToLocation === 'function') {
+            transitionToLocation(lvl, { durationOut: 0.22, durationIn: 0.35, peakOpacity: 0.92, renderOrder: 950 });
+          }
         });
       });
 
@@ -3451,6 +3481,14 @@
       const zombieWorldPos = new THREE.Vector3();
 
       function updateCullingMask() {
+        if (state !== 'play') {
+          if (zombies && zombies.length > 0) {
+            for (let i = 0, len = zombies.length; i < len; i++) {
+              if (zombies[i].g.visible) zombies[i].g.visible = false;
+            }
+          }
+          return;
+        }
         cullingTick++;
         // Staggered check every 2 frames for smooth frame pacing
         if (cullingTick % 2 !== 0) return;
@@ -5089,6 +5127,13 @@
         }
       }
 
+      function getVRGunBase(n) {
+        // Align weapon grip/trigger directly to the right VR controller hand position (0, -0.02, 0.02)
+        if (n === 'rifle') return new V(0, 0.055, -0.055);
+        if (n === 'shotgun') return new V(0, 0.02, -0.01);
+        if (n === 'deagle') return new V(0, 0.024, 0.0);
+        return new V(0, 0.014, 0.012);
+      }
       function attachGun(parent, base) {
         parent.add(gun);
         gunBase.copy(base);
@@ -5098,6 +5143,9 @@
         cur = n;
         reloading = 0;
         buildGun(n);
+        if (xr() && gun.parent && gun.parent !== camera) {
+          gunBase.copy(getVRGunBase(n));
+        }
         SND.click();
         updateHUD();
       }
@@ -5178,8 +5226,18 @@
       wristGroup.position.set(0, 0.052, 0.09);
       wristGroup.rotation.set(-Math.PI / 3.4, 0, 0); // Angled comfortably toward player's eyes
 
-      function updateWristPDA() {
+      let lastWristDraw = 0;
+      let lastWristSec = -1;
+      function updateWristPDA(force = false) {
         if (!xr()) return;
+        const curSec = sessionDurationLimit > 0
+          ? Math.max(0, Math.floor(sessionDurationLimit - sessionTimeElapsed))
+          : Math.floor(sessionTimeElapsed);
+        const now = performance.now();
+        if (!force && curSec === lastWristSec && (now - lastWristDraw) < 120) return;
+        lastWristSec = curSec;
+        lastWristDraw = now;
+
         const w = W[cur];
         const a = ammo ? ammo[cur] : { mag: 0, res: 0 };
 
@@ -5189,23 +5247,22 @@
 
         // Header bar
         wx.fillStyle = '#0f172a';
-        wx.fillRect(0, 0, 512, 54);
+        wx.fillRect(0, 0, 512, 58);
         wx.strokeStyle = '#ef4444';
         wx.lineWidth = 3;
         wx.strokeRect(2, 2, 508, 316);
         wx.beginPath();
-        wx.moveTo(0, 54); wx.lineTo(512, 54);
+        wx.moveTo(0, 58); wx.lineTo(512, 58);
         wx.stroke();
 
         // Location & Wave
-        wx.font = 'bold 24px Impact, "Arial Black", sans-serif';
+        wx.font = 'bold 21px Impact, "Arial Black", sans-serif';
         wx.fillStyle = '#f59e0b';
         wx.textAlign = 'left';
         const lvName = (LEVELS && LEVELS[selectedLevel]) ? LEVELS[selectedLevel].shortName.toUpperCase() : 'SECTOR 1';
-        wx.fillText(`${lvName} · WAVE ${wave}/3`, 16, 38);
+        wx.fillText(`${lvName} · W${wave}/3`, 14, 38);
 
-        // Mission / Session Timer
-        wx.textAlign = 'right';
+        // Mission / Session Timer Badge on Left Controller Wrist PDA
         let timerText = '';
         let timerUrgent = false;
         if (sessionDurationLimit > 0) {
@@ -5217,8 +5274,15 @@
           const m = Math.floor(sessionTimeElapsed / 60), s = Math.floor(sessionTimeElapsed % 60);
           timerText = `⏱ ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
         }
-        wx.fillStyle = timerUrgent ? ((Date.now() % 500 < 250) ? '#ff0000' : '#ffffff') : '#38bdf8';
-        wx.fillText(timerText, 496, 38);
+        wx.fillStyle = timerUrgent ? 'rgba(185, 28, 28, 0.85)' : 'rgba(14, 116, 144, 0.45)';
+        wx.fillRect(326, 8, 174, 42);
+        wx.strokeStyle = timerUrgent ? '#fca5a5' : '#38bdf8';
+        wx.lineWidth = 2;
+        wx.strokeRect(326, 8, 174, 42);
+        wx.textAlign = 'center';
+        wx.font = 'bold 26px Impact, "Arial Black", sans-serif';
+        wx.fillStyle = timerUrgent ? ((Date.now() % 500 < 250) ? '#fef08a' : '#ffffff') : '#38bdf8';
+        wx.fillText(timerText, 413, 39);
 
         // Health Section
         wx.textAlign = 'left';
@@ -5291,10 +5355,177 @@
         wristTex.needsUpdate = true;
       }
 
+      // 2.2 Head-Locked VR Main-Screen Top-Left Timer HUD (Moves smoothly wherever player rotates head)
+      const vrTimerCanvas = document.createElement('canvas');
+      vrTimerCanvas.width = 384;
+      vrTimerCanvas.height = 120;
+      const vtx = vrTimerCanvas.getContext('2d');
+      const vrTimerTex = new THREE.CanvasTexture(vrTimerCanvas);
+      const vrTimerMat = new THREE.MeshBasicMaterial({
+        map: vrTimerTex,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false
+      });
+      const vrTimerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.094), vrTimerMat);
+      vrTimerMesh.position.set(-0.42, 0.33, -1.2);
+      vrTimerMesh.renderOrder = 9996;
+      vrTimerMesh.frustumCulled = false;
+      vrTimerMesh.visible = false;
+      camera.add(vrTimerMesh);
+
+      let lastVRTimerKey = '';
+      function updateVRTimerHUD() {
+        if (!xr() || state !== 'play') {
+          vrTimerMesh.visible = false;
+          return;
+        }
+        vrTimerMesh.visible = true;
+        let timerText = '⏱ 00:00';
+        let labelText = 'SURVIVAL TIME';
+        let urgent = false;
+        if (sessionDurationLimit > 0) {
+          const rem = Math.max(0, sessionDurationLimit - sessionTimeElapsed);
+          const m = Math.floor(rem / 60), s = Math.floor(rem % 60);
+          timerText = `⏱ ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+          labelText = 'TIME REMAINING';
+          if (rem <= 30) urgent = true;
+        } else {
+          const m = Math.floor(sessionTimeElapsed / 60), s = Math.floor(sessionTimeElapsed % 60);
+          timerText = `⏱ ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+        const blink = urgent && (Date.now() % 500 < 250);
+        const key = `${timerText}|${labelText}|${urgent}|${blink}|${wave}|${selectedLevel}`;
+        if (key === lastVRTimerKey) return;
+        lastVRTimerKey = key;
+
+        vtx.clearRect(0, 0, 384, 120);
+        vtx.fillStyle = 'rgba(7, 12, 22, 0.86)';
+        vtx.beginPath();
+        vtx.roundRect(6, 6, 372, 108, 16);
+        vtx.fill();
+
+        vtx.lineWidth = 3.5;
+        vtx.strokeStyle = urgent ? (blink ? '#fef08a' : '#ef4444') : '#38bdf8';
+        vtx.stroke();
+
+        vtx.textAlign = 'left';
+        vtx.font = 'bold 20px sans-serif';
+        vtx.fillStyle = urgent ? '#fca5a5' : '#94a3b8';
+        vtx.fillText(`${labelText}  •  W${wave}/3`, 22, 36);
+
+        vtx.font = 'bold 52px Impact, "Arial Black", sans-serif';
+        vtx.fillStyle = urgent ? (blink ? '#ffffff' : '#f87171') : '#facc15';
+        vtx.fillText(timerText, 22, 96);
+
+        vrTimerTex.needsUpdate = true;
+      }
+
+      // 2.3 Smooth Camera Transition Veil (Used for smooth fade animations when changing locations)
+      const transitionVeilMat = new THREE.MeshBasicMaterial({
+        color: 0x020408,
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+        side: THREE.BackSide
+      });
+      const transitionVeil = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), transitionVeilMat);
+      transitionVeil.renderOrder = 9500;
+      transitionVeil.frustumCulled = false;
+      transitionVeil.visible = false;
+      camera.add(transitionVeil);
+
+      const locTransition = {
+        active: false,
+        phase: 'idle', // 'delay' | 'out' | 'in'
+        t: 0,
+        delay: 0,
+        durationOut: 0.45,
+        durationIn: 0.6,
+        peakOpacity: 1.0,
+        targetIdx: 0,
+        onSwapped: null,
+        onComplete: null
+      };
+
+      function transitionToLocation(targetIdx, opts = {}) {
+        const dOut = opts.durationOut !== undefined ? opts.durationOut : 0.45;
+        const dIn = opts.durationIn !== undefined ? opts.durationIn : 0.6;
+        const delay = opts.delayBefore !== undefined ? opts.delayBefore : 0;
+        const peak = opts.peakOpacity !== undefined ? opts.peakOpacity : 1.0;
+        transitionVeil.renderOrder = opts.renderOrder !== undefined ? opts.renderOrder : 9500;
+
+        if (locTransition.active && locTransition.phase === 'out') {
+          locTransition.targetIdx = targetIdx;
+          locTransition.onSwapped = opts.onSwapped || null;
+          locTransition.onComplete = opts.onComplete || null;
+          return;
+        }
+
+        locTransition.active = true;
+        locTransition.phase = delay > 0 ? 'delay' : 'out';
+        locTransition.t = 0;
+        locTransition.delay = delay;
+        locTransition.durationOut = Math.max(0.05, dOut);
+        locTransition.durationIn = Math.max(0.05, dIn);
+        locTransition.peakOpacity = peak;
+        locTransition.targetIdx = targetIdx;
+        locTransition.onSwapped = opts.onSwapped || null;
+        locTransition.onComplete = opts.onComplete || null;
+
+        if (delay <= 0) {
+          transitionVeil.visible = true;
+        }
+      }
+
+      function updateLocationTransition(dt) {
+        if (!locTransition.active) return;
+        locTransition.t += dt;
+        const smooth = p => p * p * (3 - 2 * p);
+
+        if (locTransition.phase === 'delay') {
+          if (locTransition.t >= locTransition.delay) {
+            locTransition.phase = 'out';
+            locTransition.t = 0;
+            transitionVeil.visible = true;
+          }
+        } else if (locTransition.phase === 'out') {
+          const p = Math.min(1, locTransition.t / locTransition.durationOut);
+          transitionVeilMat.opacity = smooth(p) * locTransition.peakOpacity;
+          transitionVeil.visible = true;
+          if (p >= 1) {
+            applyLevelTheme(locTransition.targetIdx);
+            if (typeof locTransition.onSwapped === 'function') {
+              try { locTransition.onSwapped(); } catch (e) { console.error(e); }
+            }
+            locTransition.phase = 'in';
+            locTransition.t = 0;
+          }
+        } else if (locTransition.phase === 'in') {
+          const p = Math.min(1, locTransition.t / locTransition.durationIn);
+          transitionVeilMat.opacity = (1 - smooth(p)) * locTransition.peakOpacity;
+          if (p >= 1) {
+            transitionVeilMat.opacity = 0;
+            transitionVeil.visible = false;
+            locTransition.active = false;
+            locTransition.phase = 'idle';
+            const doneCb = locTransition.onComplete;
+            locTransition.onSwapped = null;
+            locTransition.onComplete = null;
+            if (typeof doneCb === 'function') {
+              try { doneCb(); } catch (e) { console.error(e); }
+            }
+          }
+        }
+      }
+
       // 2.5 Floating 3D Boss Health Bar Billboard (Visible in both Meta Quest 2 VR & PC/Mobile)
       const bossHpCanvas = document.createElement('canvas');
-      bossHpCanvas.width = 512;
-      bossHpCanvas.height = 112;
+      bossHpCanvas.width = 768;
+      bossHpCanvas.height = 168;
       const bhx = bossHpCanvas.getContext('2d');
       const bossHpTex = new THREE.CanvasTexture(bossHpCanvas);
       const bossHpMat = new THREE.MeshBasicMaterial({
@@ -5302,11 +5533,13 @@
         transparent: true,
         depthWrite: false,
         depthTest: false,
+        fog: false,
         side: THREE.DoubleSide
       });
-      const bossHpMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), bossHpMat);
+      const bossHpMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.74), bossHpMat);
       bossHpMesh.visible = false;
       bossHpMesh.renderOrder = 9999;
+      bossHpMesh.frustumCulled = false;
       scene.add(bossHpMesh);
 
       // ---------- FLOATING IN-VR WAVE NOTIFICATION BANNER BILLBOARD ----------
@@ -5392,9 +5625,15 @@
         }
 
         bossHpMesh.visible = true;
-        const yOffset = boss.isAnimal ? 2.9 : 4.4;
+        const yOffset = boss.barYOffset || (boss.isAnimal ? 3.2 : 6.4);
         bossHpMesh.position.set(boss.g.position.x, boss.g.position.y + yOffset, boss.g.position.z);
-        bossHpMesh.quaternion.copy(camera.quaternion);
+
+        // Always face the player's actual world eye position wherever the player moves or snap-turns
+        camera.getWorldPosition(P1);
+        bossHpMesh.lookAt(P1);
+        const distToBoss = P1.distanceTo(bossHpMesh.position);
+        const dScale = Math.max(0.85, Math.min(2.1, distToBoss / 12));
+        bossHpMesh.scale.setScalar(dScale);
 
         if (bossHitFlashTimer > 0) bossHitFlashTimer -= dt;
 
@@ -5404,44 +5643,44 @@
           const bName = boss.bName || (LEVELS[selectedLevel].waves[wave - 1] && LEVELS[selectedLevel].waves[wave - 1].bossName) || 'THE WARDEN';
           const isFlashing = bossHitFlashTimer > 0;
 
-          bhx.clearRect(0, 0, 512, 112);
+          bhx.clearRect(0, 0, 768, 168);
 
           // Dark tactical background plate
-          bhx.fillStyle = 'rgba(10, 15, 26, 0.90)';
+          bhx.fillStyle = 'rgba(8, 13, 24, 0.94)';
           bhx.beginPath();
-          bhx.roundRect(4, 4, 504, 104, 14);
+          bhx.roundRect(6, 6, 756, 156, 18);
           bhx.fill();
 
           // Border: glowing red or bright white/yellow when hit
-          bhx.lineWidth = isFlashing ? 5 : 3;
+          bhx.lineWidth = isFlashing ? 7 : 4.5;
           bhx.strokeStyle = isFlashing ? '#fef08a' : '#ef4444';
           bhx.stroke();
 
           // Boss Name + Threat Level
-          bhx.font = "bold 23px Impact, 'Arial Black', sans-serif";
+          bhx.font = "bold 34px Impact, 'Arial Black', sans-serif";
           bhx.fillStyle = isFlashing ? '#ffffff' : '#f87171';
           bhx.textAlign = 'left';
-          bhx.fillText(`☠  ${bName}  [BOSS]`, 20, 36);
+          bhx.fillText(`☠  ${bName}  [BOSS]`, 28, 54);
 
           // Numeric HP readout
-          bhx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
+          bhx.font = "bold 28px 'Segoe UI', Arial, sans-serif";
           bhx.textAlign = 'right';
           bhx.fillStyle = isFlashing ? '#fef08a' : '#fca5a5';
-          bhx.fillText(`${Math.max(0, Math.ceil(boss.hp))} / ${boss.T.hp} (${Math.ceil(pct)}%)`, 492, 36);
+          bhx.fillText(`${Math.max(0, Math.ceil(boss.hp))} / ${boss.T.hp} (${Math.ceil(pct)}%)`, 740, 54);
 
           // Health Bar Background Track
-          bhx.fillStyle = 'rgba(30, 41, 59, 0.95)';
+          bhx.fillStyle = 'rgba(30, 41, 59, 0.98)';
           bhx.beginPath();
-          bhx.roundRect(20, 50, 472, 40, 8);
+          bhx.roundRect(28, 76, 712, 60, 10);
           bhx.fill();
-          bhx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-          bhx.lineWidth = 1;
+          bhx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+          bhx.lineWidth = 2;
           bhx.stroke();
 
           // Health Bar Fill (Gradient Red -> Orange -> Yellow)
           if (pct > 0) {
-            const fillW = Math.max(10, (pct / 100) * 472);
-            const grad = bhx.createLinearGradient(20, 0, 492, 0);
+            const fillW = Math.max(16, (pct / 100) * 712);
+            const grad = bhx.createLinearGradient(28, 0, 740, 0);
             if (isFlashing) {
               grad.addColorStop(0, '#ffffff');
               grad.addColorStop(0.4, '#fef08a');
@@ -5453,7 +5692,7 @@
             }
             bhx.fillStyle = grad;
             bhx.beginPath();
-            bhx.roundRect(20, 50, fillW, 40, 8);
+            bhx.roundRect(28, 76, fillW, 60, 10);
             bhx.fill();
           }
 
@@ -5594,14 +5833,15 @@
       vrCanvas.height = 640;
       const vrx = vrCanvas.getContext('2d');
       const vrTex = new THREE.CanvasTexture(vrCanvas);
-      const vrMat = new THREE.MeshBasicMaterial({ map: vrTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const vrMat = new THREE.MeshBasicMaterial({ map: vrTex, transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide });
       const vrMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 1.47), vrMat);
       vrMesh.visible = false;
-      vrMesh.renderOrder = 999;
+      vrMesh.renderOrder = 9990;
       scene.add(vrMesh);
 
       const vrFrame = new THREE.Group();
-      const vrFrameMat = new THREE.MeshLambertMaterial({ color: 0x111622 });
+      const vrFrameMat = new THREE.MeshLambertMaterial({ color: 0x111622, depthTest: false, depthWrite: false });
+      vrFrame.renderOrder = 9989;
       vrFrame.add(
         box(2.38, 0.02, 0.03, 0, 0.74, -0.01, vrFrameMat),
         box(2.38, 0.02, 0.03, 0, -0.74, -0.01, vrFrameMat),
@@ -5615,11 +5855,13 @@
 
       const vrUI = {
         mode: 'menu',
+        returnMode: 'menu',
         show(mode = 'menu') {
           this.mode = mode;
           camera.getWorldPosition(P1);
           camera.getWorldDirection(P2);
           P2.y = 0;
+          if (P2.lengthSq() < 0.001) P2.set(0, 0, -1);
           P2.normalize();
           vrMesh.position.copy(P1).addScaledVector(P2, 2.0);
           vrMesh.position.y = Math.max(1.2, P1.y);
@@ -5657,6 +5899,8 @@
 
           if (this.mode === 'menu') {
             this.drawMainMenu(hoveredId);
+          } else if (this.mode === 'settings') {
+            this.drawSettingsMenu(hoveredId);
           } else if (this.mode === 'paused') {
             this.drawPauseMenu(hoveredId);
           } else if (this.mode === 'win') {
@@ -5711,11 +5955,12 @@
               x: bx, y: by, w: bw, h: bh,
               onClick: () => {
                 selectedLevel = initialSelectedLevel = i;
-                applyLevelTheme(i);
                 vrUI.draw(`lvl-${i}`);
                 document.querySelectorAll(".location-card").forEach((c, idx) => {
                   if (idx === i) c.classList.add("active"); else c.classList.remove("active");
                 });
+                updateMenuSummaries();
+                transitionToLocation(i, { durationOut: 0.25, durationIn: 0.38, peakOpacity: 0.94, renderOrder: 950 });
               }
             });
 
@@ -5845,7 +6090,17 @@
             vrx.fillText(t.label, t.x + t.w / 2, t.y + 23);
           });
 
-          // Big Start Survival Button (Storyboard Panel 1 & 2)
+          // Big Start Survival Button (Storyboard Panel 1 & 2) + Sound & Settings Buttons
+          this.drawVRActionButton('menu-sound', 45, 428, 245, 56, isMuted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON', '#1e293b', '#0f172a', hoveredId, () => {
+            toggleSoundMute();
+            vrUI.draw('menu-sound');
+          });
+          this.drawVRActionButton('menu-settings', 734, 428, 245, 56, '⚙ SETTINGS', '#1e293b', '#0f172a', hoveredId, () => {
+            vrUI.returnMode = 'menu';
+            vrUI.mode = 'settings';
+            vrUI.draw(null);
+          });
+
           const sx = 320, sy = 422, sw = 384, sh = 68;
           const isStartHov = (hoveredId === 'start-btn');
           vrButtons.push({
@@ -5921,9 +6176,192 @@
           vrx.fillStyle = '#38bdf8';
           vrx.fillText(timerStr, 512, 234);
 
-          this.drawVRActionButton('resume', 332, 275, 360, 58, '▶ RESUME', '#dc2626', '#991b1b', hoveredId, () => togglePause());
-          this.drawVRActionButton('restart', 332, 350, 360, 56, '🔄 RESTART SECTOR', '#1e293b', '#0f172a', hoveredId, () => retryGame());
-          this.drawVRActionButton('quit', 332, 422, 360, 56, '🚪 QUIT TO MAIN MENU', '#1e293b', '#0f172a', hoveredId, () => quitToMenu());
+          this.drawVRActionButton('resume', 332, 268, 360, 56, '▶ RESUME', '#dc2626', '#991b1b', hoveredId, () => togglePause());
+          this.drawVRActionButton('restart', 332, 336, 360, 52, '🔄 RESTART SECTOR', '#1e293b', '#0f172a', hoveredId, () => retryGame());
+          this.drawVRActionButton('pause-settings', 332, 400, 360, 52, '⚙ SETTINGS', '#1e293b', '#0f172a', hoveredId, () => {
+            vrUI.returnMode = 'paused';
+            vrUI.mode = 'settings';
+            vrUI.draw(null);
+          });
+          this.drawVRActionButton('quit', 332, 464, 360, 52, '🚪 QUIT TO MAIN MENU', '#1e293b', '#0f172a', hoveredId, () => quitToMenu());
+        },
+        drawSettingsMenu(hoveredId) {
+          this.drawVRActionButton('settings-back-top', 36, 58, 165, 44, '← BACK', '#334155', '#1e293b', hoveredId, () => {
+            vrUI.mode = vrUI.returnMode || 'menu';
+            vrUI.draw(null);
+          });
+
+          vrx.font = 'bold 34px Impact, "Arial Black", sans-serif';
+          vrx.fillStyle = '#f59e0b';
+          vrx.textAlign = 'center';
+          vrx.fillText('⚙ SURVIVAL SETTINGS', 512, 92);
+
+          // 1. Combat Difficulty
+          vrx.textAlign = 'left';
+          vrx.font = 'bold 16px sans-serif';
+          vrx.fillStyle = '#38bdf8';
+          vrx.fillText('COMBAT DIFFICULTY:', 50, 152);
+          [
+            { id: 'normal', label: '🛡 NORMAL', x: 260 },
+            { id: 'medium', label: '⚡ MEDIUM', x: 500 },
+            { id: 'difficult', label: '☠ DIFFICULT', x: 740 }
+          ].forEach(d => {
+            const act = (gameDifficulty === d.id);
+            const hov = (hoveredId === `diff-${d.id}`);
+            vrButtons.push({
+              id: `diff-${d.id}`,
+              x: d.x, y: 124, w: 220, h: 42,
+              onClick: () => { setDifficulty(d.id); vrUI.draw(`diff-${d.id}`); }
+            });
+            vrx.fillStyle = act ? 'rgba(220, 38, 38, 0.7)' : hov ? '#334155' : 'rgba(15, 23, 42, 0.75)';
+            vrx.fillRect(d.x, 124, 220, 42);
+            vrx.strokeStyle = act ? '#fbbf24' : hov ? '#38bdf8' : '#475569';
+            vrx.lineWidth = act ? 2.5 : 1;
+            vrx.strokeRect(d.x, 124, 220, 42);
+            vrx.font = 'bold 16px Impact, "Arial Black", sans-serif';
+            vrx.fillStyle = act ? '#ffffff' : '#cbd5e1';
+            vrx.textAlign = 'center';
+            vrx.fillText(d.label, d.x + 110, 151);
+          });
+
+          // 2. Background Music & Master Sound
+          vrx.textAlign = 'left';
+          vrx.font = 'bold 16px sans-serif';
+          vrx.fillStyle = '#38bdf8';
+          vrx.fillText('MUSIC & AUDIO:', 50, 218);
+
+          this.drawVRActionButton('vol-down', 260, 190, 95, 42, '− 15%', '#1e293b', '#0f172a', hoveredId, () => {
+            setBGMBaseVolume(Math.max(0, bgmBaseVolume - 0.15));
+            vrUI.draw('vol-down');
+          });
+          vrx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          vrx.fillRect(370, 190, 230, 42);
+          vrx.strokeStyle = '#334155';
+          vrx.lineWidth = 1.5;
+          vrx.strokeRect(370, 190, 230, 42);
+          vrx.fillStyle = '#38bdf8';
+          vrx.fillRect(374, 194, 222 * Math.max(0, Math.min(1, bgmBaseVolume)), 34);
+          vrx.font = 'bold 18px Impact, "Arial Black", sans-serif';
+          vrx.fillStyle = '#ffffff';
+          vrx.textAlign = 'center';
+          vrx.fillText(`BGM: ${Math.round(bgmBaseVolume * 100)}%`, 485, 218);
+
+          this.drawVRActionButton('vol-up', 615, 190, 95, 42, '+ 15%', '#1e293b', '#0f172a', hoveredId, () => {
+            setBGMBaseVolume(Math.min(1, bgmBaseVolume + 0.15));
+            vrUI.draw('vol-up');
+          });
+          this.drawVRActionButton('set-mute', 735, 190, 225, 42, isMuted ? '🔇 UNMUTE' : '🔊 MUTE AUDIO', isMuted ? '#b91c1c' : '#1e293b', '#0f172a', hoveredId, () => {
+            toggleSoundMute();
+            vrUI.draw('set-mute');
+          });
+
+          // 3. Zombie 3D Model Type
+          vrx.textAlign = 'left';
+          vrx.font = 'bold 16px sans-serif';
+          vrx.fillStyle = '#38bdf8';
+          vrx.fillText('3D CHARACTER MODEL:', 50, 286);
+          [
+            { id: 'glb', label: '💀 3D GLB MONSTERS', x: 260 },
+            { id: 'procedural', label: '⚙ BASIC PROCEDURAL', x: 620 }
+          ].forEach(m => {
+            const act = (zombieModelType === m.id);
+            const hov = (hoveredId === `zmod-${m.id}`);
+            vrButtons.push({
+              id: `zmod-${m.id}`,
+              x: m.x, y: 258, w: 340, h: 42,
+              onClick: () => {
+                zombieModelType = m.id;
+                document.querySelectorAll('.model-pill-btn').forEach(b => b.classList.toggle('active', b.dataset.model === m.id));
+                updateMenuSummaries();
+                vrUI.draw(`zmod-${m.id}`);
+              }
+            });
+            vrx.fillStyle = act ? 'rgba(22, 101, 52, 0.7)' : hov ? '#334155' : 'rgba(15, 23, 42, 0.75)';
+            vrx.fillRect(m.x, 258, 340, 42);
+            vrx.strokeStyle = act ? '#4ade80' : hov ? '#38bdf8' : '#475569';
+            vrx.lineWidth = act ? 2.5 : 1;
+            vrx.strokeRect(m.x, 258, 340, 42);
+            vrx.font = 'bold 16px Impact, "Arial Black", sans-serif';
+            vrx.fillStyle = act ? '#ffffff' : '#cbd5e1';
+            vrx.textAlign = 'center';
+            vrx.fillText(m.label, m.x + 170, 285);
+          });
+
+          // 4. Weapon Quick Select
+          vrx.textAlign = 'left';
+          vrx.font = 'bold 16px sans-serif';
+          vrx.fillStyle = '#f59e0b';
+          vrx.fillText('FIREARM:', 50, 354);
+          [
+            { id: 'pistol', label: 'GLOCK 17', x: 260 },
+            { id: 'deagle', label: 'DESERT EAGLE', x: 440 },
+            { id: 'rifle', label: 'M4A1 CARBINE', x: 620 },
+            { id: 'shotgun', label: 'M870 BREACHER', x: 800 }
+          ].forEach(w => {
+            const act = (cur === w.id);
+            const hov = (hoveredId === `sgun-${w.id}`);
+            vrButtons.push({
+              id: `sgun-${w.id}`,
+              x: w.x, y: 326, w: 165, h: 42,
+              onClick: () => {
+                chosenWeapon = w.id;
+                setW(w.id);
+                document.querySelectorAll('.gun-card').forEach(c => c.classList.toggle('active', c.dataset.gun === w.id));
+                updateMenuSummaries();
+                vrUI.draw(`sgun-${w.id}`);
+              }
+            });
+            vrx.fillStyle = act ? 'rgba(245, 158, 11, 0.45)' : hov ? '#334155' : 'rgba(15, 23, 42, 0.75)';
+            vrx.fillRect(w.x, 326, 165, 42);
+            vrx.strokeStyle = act ? '#fbbf24' : hov ? '#38bdf8' : '#475569';
+            vrx.lineWidth = act ? 2.5 : 1;
+            vrx.strokeRect(w.x, 326, 165, 42);
+            vrx.font = 'bold 14px Impact, "Arial Black", sans-serif';
+            vrx.fillStyle = act ? '#fbbf24' : '#cbd5e1';
+            vrx.textAlign = 'center';
+            vrx.fillText(w.label, w.x + 82.5, 353);
+          });
+
+          // 5. Session Time Limit
+          vrx.textAlign = 'left';
+          vrx.font = 'bold 16px sans-serif';
+          vrx.fillStyle = '#38bdf8';
+          vrx.fillText('TIME LIMIT:', 50, 422);
+          [
+            { sec: 0, label: 'UNLIMITED', x: 260 },
+            { sec: 120, label: '2 MIN', x: 405 },
+            { sec: 300, label: '5 MIN', x: 550 },
+            { sec: 600, label: '10 MIN', x: 695 },
+            { sec: 900, label: '15 MIN', x: 840 }
+          ].forEach(t => {
+            const act = (sessionDurationLimit === t.sec);
+            const hov = (hoveredId === `stime-${t.sec}`);
+            vrButtons.push({
+              id: `stime-${t.sec}`,
+              x: t.x, y: 394, w: 130, h: 42,
+              onClick: () => {
+                sessionDurationLimit = t.sec;
+                document.querySelectorAll('.time-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.sec, 10) === t.sec));
+                updateMenuSummaries();
+                vrUI.draw(`stime-${t.sec}`);
+              }
+            });
+            vrx.fillStyle = act ? 'rgba(56, 189, 248, 0.4)' : hov ? '#334155' : 'rgba(15, 23, 42, 0.75)';
+            vrx.fillRect(t.x, 394, 130, 42);
+            vrx.strokeStyle = act ? '#38bdf8' : hov ? '#93c5fd' : '#475569';
+            vrx.lineWidth = act ? 2.5 : 1;
+            vrx.strokeRect(t.x, 394, 130, 42);
+            vrx.font = 'bold 14px Impact, "Arial Black", sans-serif';
+            vrx.fillStyle = act ? '#38bdf8' : '#cbd5e1';
+            vrx.textAlign = 'center';
+            vrx.fillText(t.label, t.x + 65, 421);
+          });
+
+          // Prominent Bottom Back Button
+          this.drawVRActionButton('settings-back', 332, 505, 360, 62, '← BACK', '#dc2626', '#991b1b', hoveredId, () => {
+            vrUI.mode = vrUI.returnMode || 'menu';
+            vrUI.draw(null);
+          });
         },
         drawWinMenu(hoveredId) {
           vrx.font = 'bold 50px Impact, "Arial Black", sans-serif';
@@ -5950,11 +6388,8 @@
           const isFinal = (selectedLevel >= LEVELS.length - 1);
           this.drawVRActionButton('next-loc', 332, 330, 360, 62, isFinal ? '🔄 REPLAY CAMPAIGN' : '▶ NEXT LOCATION', '#dc2626', '#991b1b', hoveredId, () => {
             if (selectedLevel < LEVELS.length - 1) {
-              selectedLevel++;
-              wave = 0;
-              applyLevelTheme(selectedLevel);
-              startWave();
               vrUI.hide();
+              advanceToNextLocationSmooth();
             } else {
               quitToMenu();
             }
@@ -6188,14 +6623,15 @@
         const laserGeo = new THREE.CylinderGeometry(0.0012, 0.0012, 1, 8);
         laserGeo.rotateX(Math.PI / 2);
         laserGeo.translate(0, 0, -0.5);
-        const laserMesh = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85 }));
+        const laserMesh = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false }));
         laserMesh.visible = false;
+        laserMesh.renderOrder = 9992;
         c.add(laserMesh);
         c.userData.laser = laserMesh;
 
-        const dotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+        const dotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222, depthTest: false, depthWrite: false }));
         dotMesh.visible = false;
-        dotMesh.renderOrder = 1000;
+        dotMesh.renderOrder = 9993;
         scene.add(dotMesh);
         c.userData.dot = dotMesh;
 
@@ -6219,11 +6655,17 @@
         c.addEventListener('connected', e => {
           c.userData.src = e.data;
           if (e.data.handedness === 'left') {
-            c.add(createTouchControllerMesh('left'));
+            const lm = createTouchControllerMesh('left');
+            c.userData.ctrlMesh = lm;
+            c.add(lm);
             c.add(wristGroup);
           } else {
-            c.add(createTouchControllerMesh('right'));
-            attachGun(c, new V(0, -0.018, -0.065));
+            const rm = createTouchControllerMesh('right');
+            c.userData.ctrlMesh = rm;
+            c.add(rm);
+            attachGun(c, getVRGunBase(cur));
+            rm.visible = (state !== 'play');
+            gun.visible = (state === 'play');
           }
         });
         c.addEventListener('disconnected', () => {
@@ -6760,15 +7202,41 @@
           }
         }
 
-        if (currentEnvId === 'cemetery' || currentEnvId === 'forest' || currentEnvId === 'lab' || currentEnvId === 'abyss') {
+        if (type === 'boss') {
+          camera.getWorldPosition(P1);
+          camera.getWorldDirection(P2);
+          P2.y = 0;
+          if (P2.lengthSq() < 0.001) P2.set(0, 0, -1);
+          P2.normalize();
+
+          const distFromCenter = Math.hypot(P1.x, P1.z);
+          if (currentEnvId === 'city') {
+            if (distFromCenter >= 12) {
+              g.position.set(0, 0, 0);
+            } else if (Math.abs(P2.z) >= Math.abs(P2.x)) {
+              g.position.set(0, 0, (P2.z >= 0 ? 1 : -1) * 14);
+            } else {
+              g.position.set((P2.x >= 0 ? 1 : -1) * 14, 0, 0);
+            }
+          } else {
+            if (distFromCenter >= 12) {
+              g.position.set(0, 0, 0);
+            } else {
+              const bx = Math.max(-65, Math.min(65, P1.x + P2.x * 14));
+              const bz = Math.max(-65, Math.min(65, P1.z + P2.z * 14));
+              g.position.set(bx, 0, bz);
+            }
+          }
+          g.lookAt(P1.x, 0, P1.z);
+        } else if (currentEnvId === 'cemetery' || currentEnvId === 'forest' || currentEnvId === 'lab' || currentEnvId === 'abyss') {
           // Organic 360-degree spawn around the open arena in Cemetery, Forest, Bio-Lab, and Abyss
           const ang = Math.random() * Math.PI * 2;
-          const d = (type === 'boss' ? 40 : R(26, 44));
+          const d = R(26, 44);
           g.position.set(Math.cos(ang) * d, 0, Math.sin(ang) * d);
         } else {
           const ax = Math.random() < 0.5;
           const sd = Math.random() < 0.5 ? -1 : 1;
-          const dist = type === 'boss' ? 42 : R(28, 46);
+          const dist = R(28, 46);
           const lane = R(-4.2, 4.2);
           g.position.set(ax ? lane : sd * dist, 0, ax ? sd * dist : lane);
         }
@@ -6778,10 +7246,17 @@
           T.hp = (wCfg && wCfg.bossHp) || (selectedLevel === 0 ? 1200 : selectedLevel === 1 ? 1600 : 2000);
         }
 
+        let barYOffset = 0;
+        if (type === 'boss') {
+          g.updateMatrixWorld(true);
+          const bBox = new THREE.Box3().setFromObject(g);
+          barYOffset = Math.min(7.8, Math.max(isAnimal ? 3.0 : 5.2, bBox.max.y + 0.85));
+        }
+
         const z = {
           g, T, type, isAnimal, isGLB, hp: T.hp, cd: 0, spitCd: R(2, 4),
           t: R(0, 6), gt: R(1, 5), dead: false, dt: 0, arms, legs, up,
-          mixer, animAction, attackAction, fallAction, headYThreshold,
+          mixer, animAction, attackAction, fallAction, headYThreshold, barYOffset,
           bName: type === 'boss' ? ((LEVELS[selectedLevel].waves[wave - 1] && LEVELS[selectedLevel].waves[wave - 1].bossName) || 'THE WARDEN') : ''
         };
         g.userData.owner = z;
@@ -6884,9 +7359,74 @@
         updateHUD();
       }
 
+      function setWorldCombatVisible(visible) {
+        zombies.forEach(z => { if (z && z.g) z.g.visible = visible; });
+        spits.forEach(s => { if (s && s.m) s.m.visible = visible; });
+        if (!visible) {
+          bossHpMesh.visible = false;
+          gunLaserBeam.visible = false;
+          laserDotMesh.visible = false;
+          vrWaveMesh.visible = false;
+          vrWaveBannerTimer = 0;
+          if ($('boss-hud')) $('boss-hud').style.display = 'none';
+        }
+        if (xr() && gun && gun.parent && gun.parent !== camera) {
+          gun.visible = visible;
+          if (gun.parent.userData && gun.parent.userData.ctrlMesh) {
+            gun.parent.userData.ctrlMesh.visible = !visible;
+          }
+        }
+      }
+
+      function clearSceneCombatEntities() {
+        zombies.forEach(z => {
+          if (z.mixer) {
+            try {
+              z.mixer.stopAllAction();
+              z.mixer.uncacheRoot(z.g);
+            } catch (e) { }
+          }
+          scene.remove(z.g);
+        });
+        zombies.length = 0;
+        parts.forEach(p => scene.remove(p.m));
+        parts.length = 0;
+        spits.forEach(s => scene.remove(s.m));
+        spits.length = 0;
+        drops.forEach(d => scene.remove(d.g));
+        drops.length = 0;
+      }
+
+      function advanceToNextLocationSmooth() {
+        if (selectedLevel >= LEVELS.length - 1) {
+          quitToMenu();
+          return;
+        }
+        selectedLevel++;
+        wave = 0;
+        state = 'play';
+        setWorldCombatVisible(true);
+        say('LOCATION SECURED!', `CONVOY ADVANCING TO ${LEVELS[selectedLevel].shortName}...`, 4.2);
+        showVRWaveBanner('LOCATION SECURED!', `ADVANCING TO ${LEVELS[selectedLevel].shortName}...`, 4.2);
+        transitionToLocation(selectedLevel, {
+          durationOut: 0.45,
+          durationIn: 0.65,
+          peakOpacity: 1.0,
+          renderOrder: 9500,
+          onSwapped: () => {
+            clearSceneCombatEntities();
+            updateHUD();
+          },
+          onComplete: () => {
+            startWave();
+          }
+        });
+      }
+
       function gameOver(win = false) {
         state = win ? 'win' : 'over';
         stopAllZombieSounds();
+        setWorldCombatVisible(false);
         if (document.pointerLockElement === dom) document.exitPointerLock();
         if (win) {
           showStoryModal('SURVIVAL COMPLETE', 'All sectors cleared! Mission accomplished, survivor.', true, false, true);
@@ -6970,6 +7510,7 @@
         if (state === 'play') {
           state = 'paused';
           stopAllZombieSounds();
+          setWorldCombatVisible(false);
           mouseDown = false;
           touchState.firing = false;
           if (document.pointerLockElement === dom) document.exitPointerLock();
@@ -6980,6 +7521,7 @@
           state = 'play';
           $('modal-ov').style.display = 'none';
           if (xr()) vrUI.hide();
+          setWorldCombatVisible(true);
           SND.uiClick();
           if (!mobileMode && !xr()) dom.requestPointerLock();
         }
@@ -6989,6 +7531,7 @@
         stopAllZombieSounds();
         SND.uiClick();
         state = 'menu';
+        setWorldCombatVisible(false);
         document.body.classList.remove('is-in-game');
         mouseDown = false;
         touchState.firing = false;
@@ -7028,10 +7571,7 @@
         if (state === 'win') {
           $('modal-ov').style.display = 'none';
           if (selectedLevel < LEVELS.length - 1) {
-            selectedLevel++;
-            wave = 0;
-            applyLevelTheme(selectedLevel);
-            startWave();
+            advanceToNextLocationSmooth();
           } else {
             quitToMenu();
           }
@@ -7041,6 +7581,9 @@
       });
       bindClick('modal-btn-retry', retryGame);
       bindClick('modal-btn-quit', quitToMenu);
+
+      let waveBossPending = false;
+      let bossArrivalTimer = 0;
 
       function startWave() {
         if ($('boss-hud')) $('boss-hud').style.display = 'none';
@@ -7053,27 +7596,28 @@
         add('walker', wCfg.w);
         add('runner', wCfg.r);
         add('spitter', wCfg.sp);
-        add('giant', wCfg.g);
+        if (!wCfg.b && wCfg.g) add('giant', wCfg.g);
         q.sort(() => Math.random() - 0.5);
-        if (wCfg.b) {
-          q.unshift('boss');
-          bossT = 11;
-        }
+
+        // In Wave 3, spawn ALL small zombies first; the single Boss Monster arrives in the middle once all small zombies are cleared!
+        waveBossPending = !!wCfg.b;
+        bossArrivalTimer = 0;
+        bossT = 0;
+
         queue = q;
         spawnT = 1.2;
         breakT = 0;
-        // In-game dynamic BGM ducking: BGM drops to 3% (2-5% volume range) during combat wave
-        setBGMScale(0.03, 1.0);
         // In-game dynamic BGM ducking: BGM ducks down to 5% during active combat wave
         setBGMScale(0.05, 1.5);
-        const waveTitle = wave === 3 ? 'FINAL WAVE 3: BOSS INCOMING' : `WAVE ${wave} COMMENCING`;
-        const waveSub = `${lv.shortName} • ${enemyCategory.toUpperCase()}`;
-        say(wave === 3 ? 'FINAL WAVE' : `WAVE ${wave} OF 3`, `${lv.name} (${enemyCategory.toUpperCase()})`, 3);
+        const waveTitle = wave === 3 ? 'FINAL WAVE 3: CLEAR THE HORDE' : `WAVE ${wave} COMMENCING`;
+        const waveSub = wave === 3 ? `${lv.shortName} • DEFEAT SMALL ZOMBIES TO SUMMON BOSS` : `${lv.shortName} • ${enemyCategory.toUpperCase()}`;
+        say(wave === 3 ? 'FINAL WAVE' : `WAVE ${wave} OF 3`, wave === 3 ? 'Clear all small zombies first!' : `${lv.name} (${enemyCategory.toUpperCase()})`, 3);
         showVRWaveBanner(waveTitle, waveSub, 4.2);
         updateHUD();
       }
 
       function updateTimerDisplay() {
+        updateVRTimerHUD();
         const timerBadge = $('hud-timer-badge');
         if (!timerBadge) return;
         if (sessionDurationLimit > 0) {
@@ -7128,6 +7672,8 @@
         sessionTimeElapsed = 0;
         breakT = 0;
         bossT = 0;
+        waveBossPending = false;
+        bossArrivalTimer = 0;
         msgT = 0;
         queue.length = 0;
 
@@ -7151,9 +7697,10 @@
           shotgun: { mag: 8, res: 40 }
         };
         cur = chosenWeapon || 'pistol';
-        buildGun(cur);
+        setW(cur);
         reloading = 0;
         state = 'play';
+        setWorldCombatVisible(true);
 
         document.body.classList.add('is-in-game');
         if (pwaBanner) pwaBanner.style.display = 'none';
@@ -7181,6 +7728,10 @@
 
       addEventListener('keydown', e => {
         keys[e.code] = 1;
+        if (e.code === 'Escape' && $('modal-settings') && $('modal-settings').style.display === 'flex') {
+          closeSettingsModal();
+          return;
+        }
         if (e.code === 'KeyP' || e.code === 'Escape') {
           if (state === 'play' || state === 'paused') togglePause();
           return;
@@ -7428,7 +7979,11 @@
             if (state === 'play' && dn(4)) togglePause();
           }
 
-          // Gun Trigger Firing (when in play)
+          // Gun Trigger Firing & Right Controller = Gun Visibility Sync
+          if (c === gun.parent) {
+            if (c.userData.ctrlMesh) c.userData.ctrlMesh.visible = (state !== 'play');
+            gun.visible = (state === 'play');
+          }
           if (state === 'play') {
             if (c === gun.parent && b[0] && b[0].pressed) trig = true;
             if (c.userData.laser) c.userData.laser.visible = false;
@@ -7573,8 +8128,14 @@
       let hbTimer = 0;
 
       function update(dt) {
-        // Freeze simulation while paused
-        if (state === 'paused') return;
+        updateLocationTransition(dt);
+        updateVRTimerHUD();
+
+        // In VR, keep controller raycast UI interaction active even while paused!
+        if (state === 'paused') {
+          if (xr()) pollVR(dt);
+          return;
+        }
 
         const w = W[cur], a = ammo ? ammo[cur] : { mag: 0, res: 0 };
 
@@ -7676,6 +8237,7 @@
               if (remaining <= 0) {
                 state = 'session_over';
                 stopAllZombieSounds();
+                setWorldCombatVisible(false);
                 if (document.pointerLockElement === dom) document.exitPointerLock();
                 showStoryModal('SESSION COMPLETED', 'Designated survival mission duration has elapsed!', false, false, false, true);
                 if (xr()) vrUI.show('session_over');
@@ -7715,17 +8277,8 @@
           const activeBoss = zombies.find(z => z.type === 'boss' && !z.dead);
           updateBossHealthBar(activeBoss, dt);
 
-          if (activeBoss) {
-            bossT -= dt;
-            if (bossT <= 0) {
-              bossT = 13;
-              spawn('runner');
-              spawn('spitter');
-            }
-          }
-
           // Dynamic Background Music: ducks down to 5% during combat, swells to 50% (fades in/out) between waves
-          if (queue.length > 0 || alive > 0) {
+          if (queue.length > 0 || alive > 0 || waveBossPending || bossArrivalTimer > 0) {
             if (Math.abs(bgmCurrentScale - 0.05) > 0.01) {
               setBGMScale(0.05, 1.5);
             }
@@ -7739,20 +8292,47 @@
             }
           }
 
-          // Wave / Sector Progression: Continuous 9-Wave Campaign (City 1 -> City 2 -> City 3 -> Victory)
-          if (!queue.length && !alive) {
-            if (wave === 3) {
+          // Wave / Sector Progression: Small zombies first, then single Boss Monster in the middle, then smooth transition
+          if (!queue.length && !alive && !locTransition.active) {
+            if (waveBossPending) {
+              waveBossPending = false;
+              bossArrivalTimer = 1.6;
+              const lv = LEVELS[selectedLevel];
+              const bName = (lv.waves[wave - 1] && lv.waves[wave - 1].bossName) || 'THE WARDEN';
+              say('SMALL ZOMBIES CLEARED!', `${bName} ARRIVING IN THE MIDDLE!`, 2.8);
+              showVRWaveBanner('⚠ BOSS APPROACHING ⚠', `${bName} ARRIVING IN THE MIDDLE!`, 2.8);
+              SND.bossApproaching();
+            } else if (bossArrivalTimer > 0) {
+              bossArrivalTimer -= dt;
+              if (bossArrivalTimer <= 0) {
+                bossArrivalTimer = 0;
+                spawn('boss');
+              }
+            } else if (wave === 3) {
               if (selectedLevel < LEVELS.length - 1) {
-                // Advance to next location automatically!
+                // Advance to next location with smooth fade transition!
                 selectedLevel++;
                 wave = 0;
-                breakT = 4.5;
+                breakT = 0;
                 say('LOCATION SECURED!', `CONVOY ADVANCING TO ${LEVELS[selectedLevel].shortName}...`, 4.2);
                 showVRWaveBanner('LOCATION SECURED!', `ADVANCING TO ${LEVELS[selectedLevel].shortName}...`, 4.5);
                 hp = Math.min(100, hp + 50);
                 ammo[cur].res += W[cur].mag * 3;
-                applyLevelTheme(selectedLevel);
                 updateHUD();
+                transitionToLocation(selectedLevel, {
+                  delayBefore: 1.4,
+                  durationOut: 0.65,
+                  durationIn: 0.85,
+                  peakOpacity: 1.0,
+                  renderOrder: 9500,
+                  onSwapped: () => {
+                    clearSceneCombatEntities();
+                    updateHUD();
+                  },
+                  onComplete: () => {
+                    startWave();
+                  }
+                });
               } else {
                 // Final Wave cleared: Full Campaign Victory!
                 gameOver(true);
