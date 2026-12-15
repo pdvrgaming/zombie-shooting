@@ -98,7 +98,6 @@
       text-align: center;
       z-index: 20;
       padding: 24px 16px 90px 16px;
-      backdrop-filter: blur(6px);
     }
 
     h1 {
@@ -2411,6 +2410,13 @@
         const s = await navigator.xr.requestSession('immersive-vr', {
           optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
         });
+        s.addEventListener('visibilitychange', () => {
+          if (s.visibilityState === 'hidden' || s.visibilityState === 'visible-blurred') {
+            pauseAllAudioOnAppBackground(false);
+          } else if (s.visibilityState === 'visible' && !document.hidden) {
+            resumeAudioOnAppForeground();
+          }
+        });
         s.addEventListener('end', () => {
           camera.position.y = 1.7;
           rig.rotation.y = 0;
@@ -2422,11 +2428,13 @@
           $('ov').style.display = 'flex';
           $('hud').style.display = 'none';
           state = 'menu';
+          pauseAllAudioOnAppBackground(false);
         });
         await renderer.xr.setSession(s);
 
         // Meta Quest 2 Snapdragon XR2 Optimizations
         if (renderer.xr.setFoveation) renderer.xr.setFoveation(1.0);
+        if (renderer.xr.setFramebufferScaleFactor) renderer.xr.setFramebufferScaleFactor(0.9);
         if (s.supportedFrameRates) {
           const rates = Array.from(s.supportedFrameRates);
           if (rates.includes(90)) s.updateTargetFrameRate(90);
@@ -2616,116 +2624,82 @@
         }
       };
 
-      // Preload Slasher Necromorph (Walker, Runner, Giant, Boss)
-      // Preload Slasher Necromorph (Wave 3 Horde & Boss)
-      loader.load(slasherPath, gltf => {
-        gltf.scene.traverse(o => {
-          if (o.isMesh || o.isSkinnedMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            if (o.material) {
-              o.material.roughness = 0.75;
-              o.material.metalness = 0.15;
-            }
+      const prepGLBMaterials = (root, rough, metal) => {
+        root.traverse(o => {
+          if ((o.isMesh || o.isSkinnedMesh) && o.material) {
+            o.material.roughness = rough;
+            o.material.metalness = metal;
           }
         });
-        zombieTemplates.slasher = {
-          scene: gltf.scene,
-          animations: gltf.animations
-        };
-        checkDone();
-      }, undefined, err => {
-        console.warn('Could not load Slasher GLB, will fallback to procedural if needed:', err);
-        checkDone();
-      });
+      };
 
-      // Preload Half-Life 2 Classic Zombie Torso Crawler (Spitter)
-      // Preload Half-Life 2 Classic Zombie Torso Crawler (Wave 2 Horde)
-      loader.load(torsoPath, gltf => {
-        gltf.scene.traverse(o => {
-          if (o.isMesh || o.isSkinnedMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            if (o.material) {
-              o.material.roughness = 0.8;
-              o.material.metalness = 0.1;
-            }
-          }
+      // Load GLBs sequentially with brief yields so Quest 2 startup stays responsive
+      const loadHeadcrab = () => {
+        loader.load(headcrabPath, gltf => {
+          prepGLBMaterials(gltf.scene, 0.78, 0.12);
+          zombieTemplates.headcrab = { scene: gltf.scene, animations: gltf.animations };
+          checkDone();
+          setTimeout(loadTorso, 80);
+        }, undefined, err => {
+          console.warn('Could not load Headcrab Zombie GLB:', err);
+          checkDone();
+          setTimeout(loadTorso, 80);
         });
+      };
 
-        // Fix crawler root motion so it crawls smoothly in-place with game AI
-        if (gltf.animations) {
-          const crawlClip = gltf.animations.find(a => a.name.includes('crawl'));
-          if (crawlClip) {
-            const spineTrack = crawlClip.tracks.find(t => t.name.includes('Spine_01.position'));
-            if (spineTrack) {
-              const initialY = spineTrack.values[1];
-              for (let i = 0; i < spineTrack.values.length; i += 3) {
-                spineTrack.values[i + 1] = initialY;
+      const loadTorso = () => {
+        loader.load(torsoPath, gltf => {
+          prepGLBMaterials(gltf.scene, 0.8, 0.1);
+          if (gltf.animations) {
+            const crawlClip = gltf.animations.find(a => a.name.includes('crawl'));
+            if (crawlClip) {
+              const spineTrack = crawlClip.tracks.find(t => t.name.includes('Spine_01.position'));
+              if (spineTrack) {
+                const initialY = spineTrack.values[1];
+                for (let i = 0; i < spineTrack.values.length; i += 3) {
+                  spineTrack.values[i + 1] = initialY;
+                }
               }
             }
           }
-        }
-
-        zombieTemplates.torso = {
-          scene: gltf.scene,
-          animations: gltf.animations
-        };
-        checkDone();
-      }, undefined, err => {
-        console.warn('Could not load Torso GLB, will fallback to procedural if needed:', err);
-        checkDone();
-      });
-
-      // Preload Headcrab Zombie (Walker, Runner, Giant, Boss in all 4 levels)
-      // Preload Headcrab Zombie (Wave 1 Horde)
-      loader.load(headcrabPath, gltf => {
-        gltf.scene.traverse(o => {
-          if (o.isMesh || o.isSkinnedMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            if (o.material) {
-              o.material.roughness = 0.78;
-              o.material.metalness = 0.12;
-            }
-          }
+          zombieTemplates.torso = { scene: gltf.scene, animations: gltf.animations };
+          checkDone();
+          setTimeout(loadSlasher, 80);
+        }, undefined, err => {
+          console.warn('Could not load Torso GLB, will fallback to procedural if needed:', err);
+          checkDone();
+          setTimeout(loadSlasher, 80);
         });
-        zombieTemplates.headcrab = {
-          scene: gltf.scene,
-          animations: gltf.animations
-        };
-        checkDone();
-      }, undefined, err => {
-        console.warn('Could not load Headcrab Zombie GLB:', err);
-        checkDone();
-      });
+      };
 
-      // Preload Stylized Rigged 3D Pistol for Glock 17
-      loader.load(pistolPath, gltf => {
-        gltf.scene.traverse(o => {
-          if (o.isMesh || o.isSkinnedMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            if (o.material) {
-              o.material.roughness = 0.65;
-              o.material.metalness = 0.25;
-            }
-          }
+      const loadSlasher = () => {
+        loader.load(slasherPath, gltf => {
+          prepGLBMaterials(gltf.scene, 0.75, 0.15);
+          zombieTemplates.slasher = { scene: gltf.scene, animations: gltf.animations };
+          checkDone();
+        }, undefined, err => {
+          console.warn('Could not load Slasher GLB, will fallback to procedural if needed:', err);
+          checkDone();
         });
-        weaponTemplates.pistol = {
-          scene: gltf.scene,
-          animations: gltf.animations
-        };
-        weaponTemplates.loaded = true;
-        console.log('✅ Stylized Rigged Pistol model loaded for Glock 17!');
-        if (typeof cur !== 'undefined' && cur === 'pistol') {
-          buildGun('pistol');
-        }
-        checkDone();
-      }, undefined, err => {
-        console.warn('Could not load Stylized Pistol GLB:', err);
-        checkDone();
-      });
+      };
+
+      // Start with lightweight Stylized Pistol first, then stream zombie GLBs sequentially
+      setTimeout(() => {
+        loader.load(pistolPath, gltf => {
+          prepGLBMaterials(gltf.scene, 0.65, 0.25);
+          weaponTemplates.pistol = { scene: gltf.scene, animations: gltf.animations };
+          weaponTemplates.loaded = true;
+          if (typeof cur !== 'undefined' && cur === 'pistol') {
+            buildGun('pistol');
+          }
+          checkDone();
+          setTimeout(loadHeadcrab, 80);
+        }, undefined, err => {
+          console.warn('Could not load Stylized Pistol GLB:', err);
+          checkDone();
+          setTimeout(loadHeadcrab, 80);
+        });
+      }, 150);
     }
     initGLBZombieLoader();
 
@@ -2896,27 +2870,86 @@
     }
 
     function ensureMenuBGM() {
+      if (document.hidden || isMuted) return;
       if (!bgmAudio) initBGM();
       if (state === 'menu') {
         setBGMScale(1.0, 0.2);
       }
-      if (bgmAudio && bgmAudio.paused && !isMuted) {
+      if (bgmAudio && bgmAudio.paused && !isMuted && !document.hidden) {
         bgmAudio.play().catch(() => { });
       }
     }
 
     function startBGM() {
+      if (document.hidden) return;
       initBGM();
       setBGMScale(0.05, 1.2); // When wave starts, combat BGM ducks down to 5%
-      if (bgmAudio && bgmAudio.paused && !isMuted) {
+      if (bgmAudio && bgmAudio.paused && !isMuted && !document.hidden) {
         bgmAudio.play().catch(() => { });
       }
     }
 
+    function pauseAllAudioOnAppBackground(isUnload = false) {
+      if (typeof stopAllZombieSounds === 'function') stopAllZombieSounds();
+      if (bgmAudio) {
+        try {
+          if (!bgmAudio.paused) bgmAudio.pause();
+          if (isUnload) {
+            bgmAudio.currentTime = 0;
+            bgmAudio.removeAttribute('src');
+            bgmAudio.load();
+          }
+        } catch (e) { }
+      }
+      if (typeof AC !== 'undefined' && AC) {
+        try {
+          if (isUnload && typeof AC.close === 'function' && AC.state !== 'closed') {
+            AC.close().catch(() => { });
+          } else if (AC.state === 'running' && typeof AC.suspend === 'function') {
+            AC.suspend().catch(() => { });
+          }
+        } catch (e) { }
+      }
+    }
+
+    function resumeAudioOnAppForeground() {
+      if (document.hidden || isMuted) return;
+      if (typeof AC !== 'undefined' && AC && AC.state === 'suspended') {
+        AC.resume().catch(() => { });
+      }
+      if (state === 'menu' || state === 'play') {
+        if (bgmAudio && bgmAudio.paused && !isMuted) {
+          bgmAudio.play().catch(() => { });
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        pauseAllAudioOnAppBackground(false);
+      } else {
+        resumeAudioOnAppForeground();
+      }
+    });
+    window.addEventListener('pagehide', () => pauseAllAudioOnAppBackground(true));
+    window.addEventListener('beforeunload', () => pauseAllAudioOnAppBackground(true));
+    window.addEventListener('unload', () => pauseAllAudioOnAppBackground(true));
+    window.addEventListener('freeze', () => pauseAllAudioOnAppBackground(false));
+    window.addEventListener('blur', () => {
+      if (typeof xr !== 'function' || !xr()) {
+        pauseAllAudioOnAppBackground(false);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (!document.hidden && (typeof xr !== 'function' || !xr())) {
+        resumeAudioOnAppForeground();
+      }
+    });
+
       // Continuous UI Background Music: Resume playback on first user gesture in main screen
       ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
         window.addEventListener(evt, () => {
-          if (state === 'menu') ensureMenuBGM();
+          if (!document.hidden && state === 'menu') ensureMenuBGM();
         }, { passive: true });
       });
 
@@ -3335,9 +3368,18 @@
 
       function preloadAllSounds() {
         if (!AC) return;
-        Object.values(AUDIO_MANIFEST).forEach(urls => {
-          urls.forEach(u => preloadAudioSample(u));
+        const urls = [];
+        Object.entries(AUDIO_MANIFEST).forEach(([cat, list]) => {
+          if (cat === 'bgm') return; // BGM streams via <audio>; avoid decoding full MP3 into PCM buffer
+          list.forEach(u => urls.push(u));
         });
+        let idx = 0;
+        const step = () => {
+          if (idx >= urls.length) return;
+          preloadAudioSample(urls[idx++]);
+          setTimeout(step, 45);
+        };
+        step();
       }
 
       let concreteStepIdx = 0;
@@ -3449,13 +3491,20 @@
       let mobileMode = false;
 
       // ---------- THREE.JS SCENE SETUP ----------
-      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      const isQuestBrowser = (detectedDevice === 'vr');
+      const isSaveShots = window.location.search.includes('saveShots=1');
+      const renderer = new THREE.WebGLRenderer({
+        antialias: (detectedDevice === 'pc'),
+        preserveDrawingBuffer: isSaveShots,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(isQuestBrowser ? 1.0 : Math.min(devicePixelRatio, 1.5));
       renderer.setSize(innerWidth, innerHeight);
       renderer.xr.enabled = true;
       renderer.xr.setReferenceSpaceType('local-floor');
       document.body.appendChild(renderer.domElement);
       const dom = renderer.domElement;
+      let menuBgFramesLeft = 2;
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(LEVELS[0].sky);
@@ -3541,8 +3590,15 @@
 
       const xr = () => renderer.xr.isPresenting;
       const L = (c, e, ei = 1) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0, emissiveIntensity: ei });
+      const boxGeoCache = new Map();
       const box = (w, h, d, x, y, z, m) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        const k = `${w}|${h}|${d}`;
+        let geo = boxGeoCache.get(k);
+        if (!geo) {
+          geo = new THREE.BoxGeometry(w, h, d);
+          boxGeoCache.set(k, geo);
+        }
+        const b = new THREE.Mesh(geo, m);
         b.position.set(x, y, z);
         return b;
       };
@@ -3564,79 +3620,73 @@
       // ---------- PROCEDURAL GROUND & ENVIRONMENT TEXTURES ----------
       function createGroundTexture(type) {
         const c = document.createElement('canvas');
-        c.width = c.height = 512;
+        c.width = c.height = 256;
         const g = c.getContext('2d');
 
         if (type === 'city') {
           g.fillStyle = '#1c1f24';
-          g.fillRect(0, 0, 512, 512);
-          for (let i = 0; i < 7000; i++) {
+          g.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 1200; i++) {
             const v = R(18, 52) | 0;
             g.fillStyle = `rgb(${v},${v},${v + 4})`;
-            g.fillRect(R(0, 512), R(0, 512), R(1, 3), R(1, 3));
+            g.fillRect(R(0, 256), R(0, 256), R(1, 2), R(1, 2));
           }
           g.strokeStyle = '#090a0d';
-          g.lineWidth = 1.5;
-          for (let i = 0; i < 12; i++) {
+          g.lineWidth = 1;
+          for (let i = 0; i < 6; i++) {
             g.beginPath();
-            let x = R(0, 512), y = R(0, 512);
+            let x = R(0, 256), y = R(0, 256);
             g.moveTo(x, y);
-            for (let k = 0; k < 8; k++) { x += R(-25, 25); y += R(-25, 25); g.lineTo(x, y); }
+            for (let k = 0; k < 6; k++) { x += R(-15, 15); y += R(-15, 15); g.lineTo(x, y); }
             g.stroke();
           }
         } else if (type === 'forest') {
           g.fillStyle = '#162819';
-          g.fillRect(0, 0, 512, 512);
-          for (let i = 0; i < 9000; i++) {
+          g.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 1400; i++) {
             const r = R(15, 35) | 0, gr = R(32, 68) | 0, b = R(14, 30) | 0;
             g.fillStyle = `rgb(${r},${gr},${b})`;
-            g.fillRect(R(0, 512), R(0, 512), R(2, 5), R(2, 5));
+            g.fillRect(R(0, 256), R(0, 256), R(1, 3), R(1, 3));
           }
-          // Dirt & moss patches
-          for (let i = 0; i < 18; i++) {
+          for (let i = 0; i < 10; i++) {
             g.fillStyle = 'rgba(42, 32, 22, 0.35)';
             g.beginPath();
-            g.ellipse(R(0, 512), R(0, 512), R(15, 50), R(15, 40), R(0, 3), 0, Math.PI * 2);
+            g.ellipse(R(0, 256), R(0, 256), R(8, 25), R(8, 20), R(0, 3), 0, Math.PI * 2);
             g.fill();
           }
         } else if (type === 'cemetery') {
-          // Eerie Gothic Cemetery Ground: Dark sodden earth, cracked tombstone gravel, ash and spectral mist flecks
           g.fillStyle = '#11151c';
-          g.fillRect(0, 0, 512, 512);
-          for (let i = 0; i < 8000; i++) {
+          g.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 1300; i++) {
             const v = R(16, 38) | 0;
             g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-            g.fillRect(R(0, 512), R(0, 512), R(1, 3), R(1, 3));
+            g.fillRect(R(0, 256), R(0, 256), R(1, 2), R(1, 2));
           }
-          // Cracked stone pathway slabs & grave mounds
-          for (let i = 0; i < 24; i++) {
+          for (let i = 0; i < 12; i++) {
             g.fillStyle = 'rgba(30, 41, 59, 0.45)';
-            g.fillRect(R(0, 480), R(0, 480), R(20, 55), R(12, 35));
+            g.fillRect(R(0, 230), R(0, 230), R(10, 28), R(6, 18));
           }
-          // Spectral blue-cyan mist wisps
-          for (let i = 0; i < 15; i++) {
+          for (let i = 0; i < 8; i++) {
             g.fillStyle = 'rgba(100, 223, 223, 0.08)';
             g.beginPath();
-            g.ellipse(R(0, 512), R(0, 512), R(30, 75), R(15, 35), R(0, 3), 0, Math.PI * 2);
+            g.ellipse(R(0, 256), R(0, 256), R(15, 38), R(8, 18), R(0, 3), 0, Math.PI * 2);
             g.fill();
           }
         } else {
-          // Industrial Bio-Lab Daylight Reinforced Concrete Tiles & Hazard Lines
           g.fillStyle = '#8f9aa6';
-          g.fillRect(0, 0, 512, 512);
+          g.fillRect(0, 0, 256, 256);
           g.strokeStyle = '#5a6572';
-          g.lineWidth = 3;
-          for (let x = 0; x <= 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
-          for (let y = 0; y <= 512; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
-          for (let i = 0; i < 4000; i++) {
+          g.lineWidth = 2;
+          for (let x = 0; x <= 256; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
+          for (let y = 0; y <= 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+          for (let i = 0; i < 700; i++) {
             const v = R(140, 195) | 0;
             g.fillStyle = `rgba(${v},${v},${v + 5},0.25)`;
-            g.fillRect(R(0, 512), R(0, 512), 2, 2);
+            g.fillRect(R(0, 256), R(0, 256), 1.5, 1.5);
           }
-          // Bright high-vis yellow hazard demarcation lines
           g.fillStyle = 'rgba(234, 179, 8, 0.45)';
-          g.fillRect(20, 20, 472, 8);
-          g.fillRect(20, 504 - 20, 472, 8);
+          g.fillRect(10, 10, 236, 4);
+          g.fillRect(10, 242, 236, 4);
         }
         const t = new THREE.CanvasTexture(c);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -3644,42 +3694,41 @@
         return t;
       }
 
-      const groundTexMap = {
-        city: createGroundTexture('city'),
-        forest: createGroundTexture('forest'),
-        lab: createGroundTexture('lab'),
-        cemetery: createGroundTexture('cemetery'),
-        abyss: createGroundTexture('forest')
-      };
+      const groundTexMap = {};
+      function getGroundTexture(locId) {
+        const key = locId === 'abyss' ? 'forest' : locId;
+        if (!groundTexMap[key]) groundTexMap[key] = createGroundTexture(key);
+        return groundTexMap[key];
+      }
 
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(500, 500),
-        new THREE.MeshLambertMaterial({ map: groundTexMap.city })
+        new THREE.MeshLambertMaterial({ map: getGroundTexture('city') })
       );
       ground.rotation.x = -Math.PI / 2;
       scene.add(ground);
 
-      // Facade generator for city buildings
+      // Facade generator for city buildings (256x256 shared across buildings)
       function makeFacade(style) {
         const c = document.createElement('canvas');
-        c.width = c.height = 512;
+        c.width = c.height = 256;
         const g = c.getContext('2d');
         const baseCol = { brick: '#4e2720', conc: '#474a4f', glass: '#26323d', tan: '#5e5544' }[style];
         g.fillStyle = baseCol;
-        g.fillRect(0, 0, 512, 512);
+        g.fillRect(0, 0, 256, 256);
 
-        for (let i = 0; i < 1600; i++) {
+        for (let i = 0; i < 320; i++) {
           const shade = R(0, 35) | 0;
           g.fillStyle = `rgba(${shade},${shade},${shade},${R(0.05, 0.25)})`;
-          g.fillRect(R(0, 512), R(0, 512), R(3, 18), R(2, 8));
+          g.fillRect(R(0, 256), R(0, 256), R(2, 10), R(1, 5));
         }
 
         for (let r = 0; r < 4; r++) {
           for (let q = 0; q < 4; q++) {
-            const x = q * 128 + 24, y = r * 128 + 20, w = 80, h = 88;
+            const x = q * 64 + 12, y = r * 64 + 10, w = 40, h = 44;
             const u = Math.random();
             g.fillStyle = style === 'glass' ? '#1e293b' : '#9e998c';
-            g.fillRect(x - 6, y - 6, w + 12, h + 12);
+            g.fillRect(x - 3, y - 3, w + 6, h + 6);
 
             if (u < 0.14) {
               g.fillStyle = '#eab308';
@@ -3693,19 +3742,21 @@
             }
             if (u > 0.35 && u < 0.55) {
               g.fillStyle = '#4a3520';
-              for (let b = 0; b < 3; b++) g.fillRect(x - 2, y + b * 28 + 6, w + 4, 16);
+              for (let b = 0; b < 3; b++) g.fillRect(x - 1, y + b * 14 + 3, w + 2, 8);
             }
             g.fillStyle = '#787367';
-            g.fillRect(x - 10, y + h + 6, w + 20, 8);
+            g.fillRect(x - 5, y + h + 3, w + 10, 4);
           }
         }
         const t = new THREE.CanvasTexture(c);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = 4;
+        t.repeat.set(2, 2);
         return t;
       }
 
       const FT = ['brick', 'conc', 'glass', 'tan'].map(makeFacade);
+      const citySkyMats = FT.map(t => new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x888888, emissiveIntensity: 0.45 }));
+      const citySkyGeo = new THREE.BoxGeometry(22, 1, 22);
       const concMat = L(0x52555a);
       const darkMetal = L(0x181a1f);
       const neonColors = [0xff2a55, 0x00e5ff, 0xffaa00, 0x39ff14];
@@ -3722,7 +3773,7 @@
         while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
         lamps = [];
         lampBulbs = [];
-        ground.material.map = groundTexMap[locId];
+        ground.material.map = getGroundTexture(locId);
         ground.material.needsUpdate = true;
 
         if (locId === 'city') {
@@ -3742,24 +3793,19 @@
             envGroup.add(box(2.2, 0.02, 0.6, -7.5, 0.012, s, whiteLineMat));
           }
 
-          // Skyscrapers & Sidewalks
+          // Skyscrapers & Sidewalks (Shared textures & geometries for Quest 2 performance)
+          const sidewalkMat = L(0x36393f);
           for (let i = -3; i < 3; i++) {
             for (let j = -3; j < 3; j++) {
               const h = R(18, 52);
-              const t = FT[(Math.abs(i * 3 + j)) % FT.length].clone();
               const cx = i * 36 + 18, cz = j * 36 + 18;
-              t.needsUpdate = true;
-              t.repeat.set(2, h / 13);
-
-              const b = new THREE.Mesh(
-                new THREE.BoxGeometry(22, h, 22),
-                new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x888888, emissiveIntensity: 0.45 })
-              );
+              const b = new THREE.Mesh(citySkyGeo, citySkyMats[(Math.abs(i * 3 + j)) % citySkyMats.length]);
+              b.scale.y = h;
               b.position.set(cx, h / 2, cz);
               envGroup.add(b);
               envGroup.add(
                 box(23.4, 1.0, 23.4, cx, h + 0.5, cz, concMat),
-                box(27.5, 0.28, 27.5, cx, 0.14, cz, L(0x36393f))
+                box(27.5, 0.28, 27.5, cx, 0.14, cz, sidewalkMat)
               );
 
               if (Math.abs(i) <= 1 && Math.abs(j) <= 1 && Math.random() < 0.65) {
@@ -3770,17 +3816,14 @@
             }
           }
 
-          // Street Lamps
+          // Street Lamps (Emissive bulbs without heavy per-fragment PointLights for 72/90Hz VR)
+          const poleMat = L(0x1f242b);
+          const bulbMat = new THREE.MeshBasicMaterial({ color: 0xff9e44 });
           [[6.5, -12], [-6.5, 12], [12, 6.5], [-14, -6.5], [6.5, 24], [-6.5, -24]].forEach(([x, z]) => {
-            envGroup.add(box(0.16, 5.4, 0.16, x, 2.7, z, L(0x1f242b)));
-            const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 0.3), new THREE.MeshBasicMaterial({ color: 0xff9e44 }));
-            bulb.position.set(x - Math.sign(x) * 0.4, 5.32, z);
+            envGroup.add(box(0.16, 5.4, 0.16, x, 2.7, z, poleMat));
+            const bulb = box(0.45, 0.18, 0.3, x - Math.sign(x) * 0.4, 5.32, z, bulbMat);
             envGroup.add(bulb);
             lampBulbs.push(bulb);
-            const l = new THREE.PointLight(0xff9e44, 1.3, 28);
-            l.position.set(x - Math.sign(x) * 0.4, 5.0, z);
-            envGroup.add(l);
-            lamps.push(l);
           });
 
           // Abandoned Cars
@@ -3849,12 +3892,13 @@
             const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.8, 0.22), rotorMat);
             tailRotor.position.set(0.12, 2.2, -7.2);
 
-            // Downward Sweeping Spotlight
-            const spotLight = new THREE.SpotLight(0xfef08a, 2.8, 95, Math.PI / 5.5, 0.45);
-            spotLight.position.set(0, 0.5, 1.2);
-            const spotTarget = new THREE.Object3D();
-            spotTarget.position.set(0, -35, 12);
-            spotLight.target = spotTarget;
+            // Lightweight additive volumetric searchlight cone (zero dynamic SpotLight shader overhead)
+            const beamCone = new THREE.Mesh(
+              new THREE.ConeGeometry(8.5, 38, 12, 1, true),
+              new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+            );
+            beamCone.position.set(0, -18.5, 2.0);
+            beamCone.rotation.x = 0.08;
 
             const lens = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfffbeb }));
             lens.position.set(0, 0.45, 1.2);
@@ -3867,11 +3911,11 @@
             const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
             tailLight.position.set(0, 2.8, -7.3);
 
-            g.add(cabin, nose, boom, fin, mast, mainRotor, tailRotor, spotLight, spotTarget, lens, portLight, stbdLight, tailLight);
+            g.add(cabin, nose, boom, fin, mast, mainRotor, tailRotor, beamCone, lens, portLight, stbdLight, tailLight);
             g.position.set(Math.cos(cfg.phase) * cfg.radius, cfg.alt, Math.sin(cfg.phase) * (cfg.radius * 0.85));
             envGroup.add(g);
             cityHelicopters.push({
-              g, cfg, mainRotor, tailRotor, spotLight, spotTarget,
+              g, cfg, mainRotor, tailRotor, beamCone,
               angle: cfg.phase, alt: cfg.alt, radius: cfg.radius, speed: cfg.speed
             });
           });
@@ -4011,19 +4055,13 @@
               cabin.add(plank);
             }
 
-            // Lantern hanging near entrance (unlit in Blackout Abyss)
+            // Lantern hanging near entrance (emissive glow without PointLight shader spam)
             if (locId !== 'abyss') {
-              const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.35), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-              lantern.position.set(2.4, 2.8, 3.45);
+              const lantern = box(0.35, 0.45, 0.35, 2.4, 2.8, 3.45, new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
               cabin.add(lantern);
               lampBulbs.push(lantern);
-              const l = new THREE.PointLight(0xf59e0b, 1.4, 22);
-              l.position.set(2.4, 2.8, 3.6);
-              cabin.add(l);
-              lamps.push(l);
             } else {
-              const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.35), L(0x18181b));
-              lantern.position.set(2.4, 2.8, 3.45);
+              const lantern = box(0.35, 0.45, 0.35, 2.4, 2.8, 3.45, L(0x18181b));
               cabin.add(lantern);
             }
 
@@ -4032,11 +4070,18 @@
             envGroup.add(cabin);
           });
 
-          // Dense Realistic Pine Trees & Boulders (Clear center arena Math.hypot < 14 for free player movement)
+          // Dense Realistic Pine Trees & Boulders (Shared geometries across all 150 trees)
           const trunkMat = L(0x3b2618);
           const pineMat1 = L(0x143822);
           const pineMat2 = L(0x1b472b);
           const rockMat = L(0x475569);
+          const pineTrunkGeo = new THREE.CylinderGeometry(0.28, 0.45, 3.2, 7);
+          const pineConeGeos = [
+            new THREE.ConeGeometry(2.3, 3.8, 7),
+            new THREE.ConeGeometry(1.82, 3.4, 7),
+            new THREE.ConeGeometry(1.34, 3.0, 7)
+          ];
+          const rockGeo = new THREE.DodecahedronGeometry(1.2, 0);
 
           for (let i = 0; i < 150; i++) {
             let tx = R(-85, 85), tz = R(-85, 85);
@@ -4046,15 +4091,12 @@
 
             const tree = new THREE.Group();
             const scale = R(0.85, 1.65);
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 3.2, 7), trunkMat);
+            const trunk = new THREE.Mesh(pineTrunkGeo, trunkMat);
             trunk.position.y = 1.6;
             tree.add(trunk);
 
             for (let tier = 0; tier < 3; tier++) {
-              const cone = new THREE.Mesh(
-                new THREE.ConeGeometry(2.3 - tier * 0.48, 3.8 - tier * 0.4, 8),
-                tier % 2 === 0 ? pineMat1 : pineMat2
-              );
+              const cone = new THREE.Mesh(pineConeGeos[tier], tier % 2 === 0 ? pineMat1 : pineMat2);
               cone.position.y = 3.6 + tier * 2.1;
               tree.add(cone);
             }
@@ -4063,24 +4105,21 @@
             envGroup.add(tree);
 
             if (i % 4 === 0) {
-              const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(R(0.8, 1.8), 0), rockMat);
+              const rock = new THREE.Mesh(rockGeo, rockMat);
+              rock.scale.setScalar(R(0.65, 1.45));
               rock.position.set(tx + R(-2, 2), 0.5, tz + R(-2, 2));
               envGroup.add(rock);
             }
           }
 
-          // Campfire Lantern Posts along perimeter (omitted in Blackout Abyss)
+          // Campfire Lantern Posts along perimeter (emissive glow without dynamic PointLight lag)
           if (locId !== 'abyss') {
+            const postLanternMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
             [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, -26], [0, 26]].forEach(([x, z]) => {
               envGroup.add(box(0.2, 3.2, 0.2, x, 1.6, z, trunkMat));
-              const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.4), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-              lantern.position.set(x, 3.3, z);
+              const lantern = box(0.4, 0.5, 0.4, x, 3.3, z, postLanternMat);
               envGroup.add(lantern);
               lampBulbs.push(lantern);
-              const l = new THREE.PointLight(0xfbbf24, 1.4, 26);
-              l.position.set(x, 3.3, z);
-              envGroup.add(l);
-              lamps.push(l);
             });
           }
 
@@ -4205,11 +4244,6 @@
             chim.add(topRim, beacon);
             lampBulbs.push(beacon);
 
-            const l = new THREE.PointLight(0xef4444, 1.6, 35);
-            l.position.set(0, 29, 0);
-            chim.add(l);
-            lamps.push(l);
-
             // Ghost Graffiti Plaque on Chimney Base facing center
             const gTex = makeGhostGraffitiTex(ch.head, ch.sub);
             const gMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 3.8), new THREE.MeshBasicMaterial({ map: gTex }));
@@ -4257,12 +4291,6 @@
             lMesh.rotation.y = Math.PI;
             lab.add(lMesh);
 
-            // Glowing Green Bioluminescent Light
-            const greenLight = new THREE.PointLight(0x10b981, 1.5, 24);
-            greenLight.position.set(0, 3.2, 8.2);
-            lab.add(greenLight);
-            lamps.push(greenLight);
-
             lab.position.set(lb.x, 0, lb.z);
             lab.rotation.y = lb.rot;
             envGroup.add(lab);
@@ -4276,18 +4304,12 @@
               box(0.6, 7.5, 0.6, 7.0, 3.75, 0, steelMat),
               box(14.6, 0.7, 0.8, 0, 7.5, 0, steelMat)
             );
-            const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.5), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-            beacon.position.set(0, 7.0, 0);
+            const beacon = box(1.2, 0.3, 0.5, 0, 7.0, 0, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
             arch.add(beacon);
             lampBulbs.push(beacon);
             arch.position.set(gx, 0, gz);
             if (gx !== 0) arch.rotation.y = Math.PI / 2;
             envGroup.add(arch);
-
-            const l = new THREE.PointLight(0xef4444, 1.5, 28);
-            l.position.set(gx, 6.5, gz);
-            envGroup.add(l);
-            lamps.push(l);
           });
 
         } else if (locId === 'cemetery') {
@@ -4447,15 +4469,9 @@
 
             // Ominous flickering hazard lantern above graffiti
             const lightCol = (b.head.includes('ESCAPE') || b.head.includes('HELL')) ? 0xef4444 : 0xf59e0b;
-            const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.35), new THREE.MeshBasicMaterial({ color: lightCol }));
-            bulb.position.set(0, b.h * 0.85, b.d * 0.5 + 0.35);
+            const bulb = box(0.35, 0.45, 0.35, 0, b.h * 0.85, b.d * 0.5 + 0.35, new THREE.MeshBasicMaterial({ color: lightCol }));
             bldg.add(bulb);
             lampBulbs.push(bulb);
-
-            const pLight = new THREE.PointLight(lightCol, 1.4, 24);
-            pLight.position.set(0, b.h * 0.85, b.d * 0.5 + 0.6);
-            envGroup.add(pLight);
-            lamps.push(pLight);
 
             bldg.position.set(b.x, 0, b.z);
             bldg.rotation.y = b.rot;
@@ -4580,14 +4596,9 @@
             const isCyan = (idx % 2 === 0);
             const col = isCyan ? 0x64dfdf : 0xe63946;
             envGroup.add(box(0.18, 3.8, 0.18, x, 1.9, z, ironMat));
-            const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.42), new THREE.MeshBasicMaterial({ color: col }));
-            lantern.position.set(x, 3.9, z);
+            const lantern = box(0.42, 0.55, 0.42, x, 3.9, z, new THREE.MeshBasicMaterial({ color: col }));
             envGroup.add(lantern);
             lampBulbs.push(lantern);
-            const l = new THREE.PointLight(col, 1.45, 28);
-            l.position.set(x, 3.9, z);
-            envGroup.add(l);
-            lamps.push(l);
           });
 
           // Perimeter Wrought Iron Fence Sections
@@ -4695,7 +4706,7 @@
 
       // Floating Atmospheric Particles
       const ashGeo = new THREE.BufferGeometry();
-      const ashCount = 500;
+      const ashCount = 150;
       const ashPos = new Float32Array(ashCount * 3);
       for (let i = 0; i < ashCount * 3; i += 3) {
         ashPos[i] = R(-60, 60);
@@ -4972,22 +4983,17 @@
 
       // ---------- TACTICAL GUN TORCHLIGHT (FLASHLIGHT) ----------
       // Powerful weapon-mounted dynamic beam illuminating the dark woods in Blackout Pine Abyss
-      const torchLight = new THREE.SpotLight(0xfff6dc, 4.2, 52, Math.PI / 6.5, 0.45, 1.15);
+      const torchLight = new THREE.SpotLight(0xfff6dc, 4.8, 55, Math.PI / 6.0, 0.45, 1.1);
       torchLight.position.set(0, 0, -0.12);
       const torchTarget = new THREE.Object3D();
       torchTarget.position.set(0, 0, -25);
       gun.add(torchLight, torchTarget);
       torchLight.target = torchTarget;
 
-      const torchFill = new THREE.PointLight(0xfffaea, 0.65, 12);
-      torchFill.position.set(0, 0, -0.2);
-      gun.add(torchFill);
-
       let torchActive = false;
       function setTorch(on) {
         torchActive = !!on;
         torchLight.visible = torchActive;
-        torchFill.visible = torchActive;
         const torchBtns = document.querySelectorAll('.hud-torch-btn, #hud-torch');
         torchBtns.forEach(b => {
           b.style.display = (LEVELS[selectedLevel].id === 'abyss' || torchActive) ? 'inline-block' : 'none';
@@ -4996,7 +5002,6 @@
         });
       }
       torchLight.visible = false;
-      torchFill.visible = false;
 
       const hudP = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: htex, transparent: true }));
       hudP.position.set(0, 0.1, 0.05);
@@ -5742,6 +5747,27 @@
       laserDotMesh.visible = false;
       scene.add(laserDotMesh);
 
+      function getLaserRaycastTargets() {
+        const tg = [];
+        if (typeof zombies !== 'undefined') {
+          for (let i = 0; i < zombies.length; i++) {
+            const z = zombies[i];
+            if (z.dead) continue;
+            if (z.hitTargets && z.hitTargets.length) {
+              for (let j = 0; j < z.hitTargets.length; j++) tg.push(z.hitTargets[j]);
+            } else {
+              tg.push(z.g);
+            }
+          }
+        }
+        if (typeof barrels !== 'undefined') {
+          for (let i = 0; i < barrels.length; i++) {
+            if (!barrels[i].dead) tg.push(barrels[i].m);
+          }
+        }
+        return tg;
+      }
+
       function updateVRLaserSight() {
         if (state !== 'play') {
           gunLaserBeam.visible = false;
@@ -5751,6 +5777,7 @@
 
         gun.updateMatrixWorld(true);
         laserEmitter.getWorldPosition(P1);
+        const tg = getLaserRaycastTargets();
 
         if (xr()) {
           laserEmitter.getWorldQuaternion(Q);
@@ -5761,8 +5788,6 @@
           camera.getWorldDirection(P4);
           ray.set(P3, P4);
           ray.far = 250;
-          const tg = (typeof zombies !== 'undefined' ? zombies.filter(z => !z.dead).map(z => z.g) : [])
-            .concat(typeof barrels !== 'undefined' ? barrels.filter(b => !b.dead).map(b => b.m) : []);
           const aimHits = ray.intersectObjects(tg, true);
           let aimPoint;
           if (aimHits.length > 0) {
@@ -5785,8 +5810,6 @@
 
         ray.set(P1, P2);
         ray.far = 250;
-        const tg = (typeof zombies !== 'undefined' ? zombies.filter(z => !z.dead).map(z => z.g) : [])
-          .concat(typeof barrels !== 'undefined' ? barrels.filter(b => !b.dead).map(b => b.m) : []);
         const hits = ray.intersectObjects(tg, true);
 
         gunLaserBeam.position.copy(P1);
@@ -6820,6 +6843,7 @@
         let attackAction = null;
         let fallAction = null;
         let headYThreshold = 1.35;
+        const hitTargets = [];
 
         const cy = (a, b, h, x, y, z, m) => {
           const o = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 8), m);
@@ -6973,11 +6997,19 @@
                 // Head hitbox sphere for precision headshots
                 const headBox = new THREE.Mesh(
                   new THREE.SphereGeometry(0.24, 8, 8),
-                  new THREE.MeshBasicMaterial({ visible: false })
+                  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
                 );
                 headBox.position.set(0, 0.72, 0.25);
                 headBox.userData.head = true;
                 g.add(headBox);
+
+                const torsoBox = new THREE.Mesh(
+                  new THREE.BoxGeometry(0.65, 0.55, 0.9),
+                  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+                );
+                torsoBox.position.set(0, 0.35, 0.15);
+                g.add(torsoBox);
+                hitTargets.push(headBox, torsoBox);
 
                 g.add(model);
 
@@ -7037,6 +7069,7 @@
                   const legsHit = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.75, 1.1, 8), hitMat);
                   legsHit.position.set(0, 0.55, 0);
                   g.add(legsHit);
+                  hitTargets.push(headBox, torsoHit, chestHit, legsHit);
 
                   const bossCore = new THREE.Mesh(
                     new THREE.SphereGeometry(0.38, 12, 10),
@@ -7048,10 +7081,12 @@
                   const giantHit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.4, 1.6, 8), hitMat);
                   giantHit.position.set(0, 0.95, 0.05);
                   g.add(giantHit);
+                  hitTargets.push(headBox, giantHit);
                 } else {
                   const bodyHit = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 1.35, 8), hitMat);
                   bodyHit.position.set(0, 0.75, 0.05);
                   g.add(bodyHit);
+                  hitTargets.push(headBox, bodyHit);
                 }
 
                 g.add(model);
@@ -7102,6 +7137,7 @@
                   const legsHit = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.75, 1.1, 8), hitMat);
                   legsHit.position.set(0, 0.55, 0);
                   g.add(legsHit);
+                  hitTargets.push(headBox, torsoHit, chestHit, legsHit);
 
                   // Boss ominous crimson glowing core
                   const bossCore = new THREE.Mesh(
@@ -7114,10 +7150,12 @@
                   const giantHit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.4, 1.6, 8), hitMat);
                   giantHit.position.set(0, 0.95, 0);
                   g.add(giantHit);
+                  hitTargets.push(headBox, giantHit);
                 } else {
                   const bodyHit = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 1.35, 8), hitMat);
                   bodyHit.position.set(0, 0.75, 0);
                   g.add(bodyHit);
+                  hitTargets.push(headBox, bodyHit);
                 }
 
                 g.add(model);
@@ -7256,7 +7294,7 @@
         const z = {
           g, T, type, isAnimal, isGLB, hp: T.hp, cd: 0, spitCd: R(2, 4),
           t: R(0, 6), gt: R(1, 5), dead: false, dt: 0, arms, legs, up,
-          mixer, animAction, attackAction, fallAction, headYThreshold, barYOffset,
+          mixer, animAction, attackAction, fallAction, headYThreshold, barYOffset, hitTargets,
           bName: type === 'boss' ? ((LEVELS[selectedLevel].waves[wave - 1] && LEVELS[selectedLevel].waves[wave - 1].bossName) || 'THE WARDEN') : ''
         };
         g.userData.owner = z;
@@ -7458,6 +7496,7 @@
         }
         // Reposition character to center (0, 0, 0) on sector change for free 360-degree mobility
         rig.position.set(0, 0, 0);
+        menuBgFramesLeft = 2;
       }
 
       function say(main, sub = '', sec = 3) {
@@ -8141,20 +8180,23 @@
 
         // (Tactical Laser Sight updated below with weapon recoil)
 
-        // Animate floating ash particles
-        const posAttr = ashGeo.attributes.position;
-        for (let i = 0; i < ashCount * 3; i += 3) {
-          posAttr.array[i + 1] -= dt * 1.4;
-          posAttr.array[i] += Math.sin(performance.now() * 0.001 + i) * dt * 0.3;
-          if (posAttr.array[i + 1] < 0) posAttr.array[i + 1] = 28;
+        // Animate floating ash particles (skip when hidden behind 2D HTML menu)
+        if (xr() || state === 'play') {
+          const posAttr = ashGeo.attributes.position;
+          const nowSec = performance.now() * 0.001;
+          for (let i = 0; i < ashCount * 3; i += 3) {
+            posAttr.array[i + 1] -= dt * 1.4;
+            posAttr.array[i] += Math.sin(nowSec + i) * dt * 0.3;
+            if (posAttr.array[i + 1] < 0) posAttr.array[i + 1] = 28;
+          }
+          posAttr.needsUpdate = true;
         }
-        posAttr.needsUpdate = true;
 
         // Dynamic Culling Mask for rock-solid 60/90 FPS
         updateCullingMask();
 
         // Roaming Search Helicopters in Downtown City Sky
-        if (currentEnvId === 'city' && cityHelicopters && cityHelicopters.length > 0) {
+        if ((xr() || state === 'play') && currentEnvId === 'city' && cityHelicopters && cityHelicopters.length > 0) {
           cityHelicopters.forEach(h => {
             h.angle += dt * h.speed;
             const hx = Math.cos(h.angle) * h.radius;
@@ -8173,13 +8215,9 @@
             if (h.mainRotor) h.mainRotor.rotation.y += dt * 32;
             if (h.tailRotor) h.tailRotor.rotation.x += dt * 38;
 
-            // Searchlight sweep on city streets
-            if (h.spotLight && h.spotTarget) {
-              h.spotTarget.position.set(
-                hx + Math.sin(h.angle * 3.5) * 16,
-                0,
-                hz + Math.cos(h.angle * 3.5) * 16
-              );
+            // Searchlight cone sweep on city streets
+            if (h.beamCone) {
+              h.beamCone.rotation.z = Math.sin(h.angle * 3.5) * 0.25;
             }
           });
         }
@@ -8630,7 +8668,18 @@
             camera.add(hurtP);
 
             renderer.setAnimationLoop(() => {
-              update(Math.min(clock.getDelta(), 0.05));
+              const dt = Math.min(clock.getDelta(), 0.05);
+              update(dt);
+              // When the opaque 2D HTML start screen covers the screen (non-VR), avoid burning Quest 2 GPU at 72Hz
+              const ovEl = $('ov');
+              const is2DMenuIdle = !xr() && state === 'menu' && !locTransition.active && ovEl && ovEl.style.display !== 'none';
+              if (is2DMenuIdle) {
+                if (menuBgFramesLeft > 0) {
+                  menuBgFramesLeft--;
+                  renderer.render(scene, camera);
+                }
+                return;
+              }
               renderer.render(scene, camera);
             });
 
