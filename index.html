@@ -5233,14 +5233,18 @@
 
       let lastWristDraw = 0;
       let lastWristSec = -1;
+      let lastWristSprint = false;
       function updateWristPDA(force = false) {
         if (!xr()) return;
         const curSec = sessionDurationLimit > 0
           ? Math.max(0, Math.floor(sessionDurationLimit - sessionTimeElapsed))
           : Math.floor(sessionTimeElapsed);
+        const leftCtrlObj = ctrls && ctrls.find(c => c.userData && c.userData.src && c.userData.src.handedness === 'left');
+        const isSprintingNow = !!(leftCtrlObj && leftCtrlObj.userData && leftCtrlObj.userData.sprinting);
         const now = performance.now();
-        if (!force && curSec === lastWristSec && (now - lastWristDraw) < 120) return;
+        if (!force && curSec === lastWristSec && isSprintingNow === lastWristSprint && (now - lastWristDraw) < 120) return;
         lastWristSec = curSec;
+        lastWristSprint = isSprintingNow;
         lastWristDraw = now;
 
         const w = W[cur];
@@ -5347,14 +5351,14 @@
           const bName = (LEVELS && LEVELS[selectedLevel] && LEVELS[selectedLevel].waves[wave - 1]) ? LEVELS[selectedLevel].waves[wave - 1].bossName : 'BOSS';
           wx.fillText(`⚠ BOSS: ${bName} [${bossPct}%]`, 256, 276);
         } else {
-          wx.fillStyle = '#1e293b';
+          wx.fillStyle = isSprintingNow ? '#064e3b' : '#1e293b';
           wx.fillRect(16, 244, 480, 48);
-          wx.strokeStyle = '#334155';
+          wx.strokeStyle = isSprintingNow ? '#34d399' : '#334155';
           wx.strokeRect(16, 244, 480, 48);
           wx.textAlign = 'center';
-          wx.fillStyle = '#94a3b8';
+          wx.fillStyle = isSprintingNow ? '#6ee7b7' : '#94a3b8';
           wx.font = 'bold 18px sans-serif';
-          wx.fillText(`TRIGGER: FIRE  ·  GRIP: RELOAD  ·  A/X: PAUSE`, 256, 275);
+          wx.fillText(isSprintingNow ? '⚡ SPRINTING  ·  RELEASE STICK TO WALK' : 'TRIGGER: FIRE · GRIP: RELOAD · HOLD STICK 3s: SPRINT', 256, 275);
         }
 
         wristTex.needsUpdate = true;
@@ -5373,8 +5377,8 @@
         depthTest: false,
         fog: false
       });
-      const vrTimerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.094), vrTimerMat);
-      vrTimerMesh.position.set(-0.42, 0.33, -1.2);
+      const vrTimerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.088), vrTimerMat);
+      vrTimerMesh.position.set(-0.28, 0.21, -1.2);
       vrTimerMesh.renderOrder = 9996;
       vrTimerMesh.frustumCulled = false;
       vrTimerMesh.visible = false;
@@ -5559,11 +5563,13 @@
         transparent: true,
         depthWrite: false,
         depthTest: false,
+        fog: false,
         side: THREE.DoubleSide
       });
-      const vrWaveMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), vrWaveMat);
+      const vrWaveMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.34), vrWaveMat);
       vrWaveMesh.visible = false;
       vrWaveMesh.renderOrder = 9998;
+      vrWaveMesh.frustumCulled = false;
       scene.add(vrWaveMesh);
 
       let vrWaveBannerTimer = 0;
@@ -7968,31 +7974,53 @@
           const dn = i => b[i] && b[i].pressed && !pv[i];
           const x = ax[2] || ax[0] || 0, y = ax[3] || ax[1] || 0;
 
-          // Movement on Left Controller (when in play)
+          // Movement on Left Controller (when in play): Walk for first 3s, then auto-sprint while holding stick continuously
           if (isLeft && state === 'play') {
             const mag = Math.hypot(x, y);
-            if (mag > 0.12) {
+            if (mag > 0.15) {
+              c.userData.moveHoldTime = (c.userData.moveHoldTime || 0) + dt;
+              const autoSprint = c.userData.moveHoldTime >= 3.0;
+              const sprint = autoSprint || !!c.userData.manualSprint;
+              c.userData.sprinting = sprint;
+
+              if (autoSprint && !c.userData.sprintHapticDone) {
+                c.userData.sprintHapticDone = true;
+                if (s.gamepad.hapticActuators && s.gamepad.hapticActuators[0]) {
+                  try { s.gamepad.hapticActuators[0].pulse(0.35, 35); } catch (e) { }
+                }
+                updateWristPDA(true);
+              }
+
               camera.getWorldDirection(P2);
               P2.y = 0;
               P2.normalize();
-              const sprint = !!c.userData.sprinting;
-              const sp = (sprint ? 4.8 : 3.2) * dt;
+              const sp = (sprint ? 5.6 : 3.2) * dt;
               const nx = rig.position.x + (P2.x * -y - P2.z * x) * sp;
               const nz = rig.position.z + (P2.z * -y + P2.x * x) * sp;
               if (inCorr(nx, nz)) rig.position.set(nx, 0, nz);
 
-              stepT -= dt * (sprint ? 1.5 : 1.0);
+              stepT -= dt * (sprint ? 1.65 : 1.0);
               if (stepT <= 0) {
-                stepT = sprint ? 0.32 : 0.45;
+                stepT = sprint ? 0.28 : 0.45;
                 SND.step();
               }
+            } else {
+              if (c.userData.sprinting || c.userData.moveHoldTime) {
+                c.userData.moveHoldTime = 0;
+                c.userData.manualSprint = false;
+                c.userData.sprinting = false;
+                c.userData.sprintHapticDone = false;
+                updateWristPDA(true);
+              }
             }
-            // Left thumbstick click = toggle sprint
+            // Left thumbstick click = instant sprint toggle option while moving
             if (dn(3)) {
-              c.userData.sprinting = !c.userData.sprinting;
+              c.userData.manualSprint = !c.userData.manualSprint;
+              c.userData.sprinting = !!c.userData.manualSprint || ((c.userData.moveHoldTime || 0) >= 3.0);
               if (s.gamepad.hapticActuators && s.gamepad.hapticActuators[0]) {
                 try { s.gamepad.hapticActuators[0].pulse(0.25, 20); } catch (e) { }
               }
+              updateWristPDA(true);
             }
             // Left X Button (4) or Menu Button (5) = Pause (in play)
             if (state === 'play' && (dn(4) || dn(5))) {
@@ -8642,8 +8670,8 @@
                   camera.getWorldPosition(P1);
                   camera.getWorldQuaternion(Q);
                   P2.set(0, 0, -1).applyQuaternion(Q);
-                  vrWaveMesh.position.copy(P1).addScaledVector(P2, 2.4);
-                  vrWaveMesh.position.y = P1.y + 0.15;
+                  P3.set(0, 1, 0).applyQuaternion(Q);
+                  vrWaveMesh.position.copy(P1).addScaledVector(P2, 2.45).addScaledVector(P3, 0.36);
                   vrWaveMesh.quaternion.copy(Q);
                 }
               } else {
